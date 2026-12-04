@@ -50,20 +50,20 @@ for (const path of PAGES) {
   })
 }
 
-test('the About card has none on any tab, in plain English (where it starts), in JSON, or on XP', async ({ page }) => {
+test('the About card has none on any tab, in JSON (where it starts), in plain English, or on XP', async ({ page }) => {
   await open(page, '/')
-  await expect(page.locator('.about-card [data-content].prose-line'), 'the card opens in plain English').toBeVisible()
+  await expect(page.locator('.about-card [data-content].json'), 'the card opens in JSON').toBeVisible()
   for (const tab of await page.locator('[role="tab"]').all()) {
     await tab.click()
     await settled(page)
     await check(page, `the ${(await tab.textContent()).trim()} tab`)
   }
-  // JSON: alt-click the card (the desktop shortcut for press-and-hold)
+  // Plain English: alt-click the card (the desktop shortcut for press-and-hold)
   await page.locator('.about-card [role="tabpanel"]').click({ modifiers: ['Alt'] })
   // The old words fall away first (aria-hidden, fading out): check once they're gone
   await expect(page.locator('.poof-word')).toHaveCount(0, { timeout: 5000 })
-  await expect(page.locator('.about-card .json').first()).toBeVisible()
-  await check(page, 'the card in JSON')
+  await expect(page.locator('.about-card .prose-line').first()).toBeVisible()
+  await check(page, 'the card in plain English')
 })
 
 test('the Instagram menu has none when open', async ({ page }) => {
