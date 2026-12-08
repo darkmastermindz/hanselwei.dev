@@ -67,7 +67,7 @@ const buildHref = computed(() => safeUrl(commitUrl(commit)))
 }
 
 .site-footer a {
-  color: #c084fc;
+  color: #c084fc !important;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
