@@ -190,6 +190,10 @@ const hostname = url => {
   height: auto;
 }
 
+.entry__body :deep(a) {
+  color: #c084fc !important;
+}
+
 .entry__actions {
   display: flex;
   flex-wrap: wrap;

@@ -230,6 +230,10 @@ const grouped = computed(() => {
   margin-bottom: 1rem;
 }
 
+.sections a.badge {
+  color: #9dff5c;
+}
+
 .gear-section {
   scroll-margin-top: 4.5rem; /* clear the sticky nav when jumping to a section */
   margin-bottom: 2rem;

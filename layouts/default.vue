@@ -51,6 +51,11 @@ body {
   overflow-x: clip;
 }
 
+/* DaisyUI 5's default link colour is not AA contrast on the site's charcoal background. */
+a {
+  color: #c084fc;
+}
+
 /* Focus ring for keyboard and controller users only (plugins/navigation.client.js sets
    data-input from what was used last); components with their own focus look keep it */
 html[data-input='keyboard'] :focus-visible,
