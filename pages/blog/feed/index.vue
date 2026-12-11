@@ -108,6 +108,8 @@ const hostname = url => {
 
   a {
     color: #c084fc;
+    text-decoration: underline;
+    text-underline-offset: 0.12em;
   }
 }
 
