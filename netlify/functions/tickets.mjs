@@ -1,8 +1,11 @@
-// POST /api/tickets { type, options, message, signed, name?, email? } -> { id, type }
+// POST /api/tickets { type, choices, fields?, message, signed, name?, email?, phone? } -> { id, type }
 //
 // A support ticket torn off one of the notepads at /ticket (utils/tickets.mjs has the pads and the
 // rules, the same ones the page checks before sending). Tickets are kept in the "tickets" Netlify
-// Blobs store, one JSON document each under tickets/<day>/<id>, for reading later.
+// Blobs store, one JSON document each under tickets/<type>/<day>/<id>, so each kind can be listed
+// on its own. Each carries metadata (ticketMetadata: its pad, when, what was ticked, whether it's
+// signed, and a sidequest's date and times) so a list can be read without opening every ticket;
+// names, addresses and words stay in the ticket itself.
 //
 // Only the site's own pages can send one (Origin and Sec-Fetch-Site, as /api/kudos). Each visitor
 // can send up to DAILY_LIMIT a day: a counter keyed by an HMAC of their network and the day (so no
@@ -10,7 +13,7 @@
 // a visitor wrote is logged.
 import { createHmac, randomUUID } from 'node:crypto'
 import { getStore } from '@netlify/blobs'
-import { validateTicket } from '../../utils/tickets.mjs'
+import { ticketMetadata, validateTicket } from '../../utils/tickets.mjs'
 import { visitorNet } from './kudos.mjs'
 
 const MAX_BODY = 8 * 1024
@@ -45,7 +48,7 @@ export const handleTickets = async (req, { store, ip = '', secret = '', now = Da
   } catch {
     return json({ error: 'Bad request' }, 400)
   }
-  const { ticket, error, field } = validateTicket(body)
+  const { ticket, error, field } = validateTicket(body, { now })
   if (!ticket) return json({ error, field }, 400)
 
   const day = new Date(now).toISOString().slice(0, 10)
@@ -55,7 +58,8 @@ export const handleTickets = async (req, { store, ip = '', secret = '', now = Da
       return json({ error: "That's a lot of tickets for one day. Try again tomorrow!" }, 429, { 'retry-after': '3600' })
     }
     const id = newId()
-    await store.setJSON(`tickets/${day}/${id}`, { ...ticket, id, at: new Date(now).toISOString() })
+    const at = new Date(now).toISOString()
+    await store.setJSON(`tickets/${ticket.type}/${day}/${id}`, { ...ticket, id, at }, { metadata: ticketMetadata(ticket, { id, at }) })
     console.log(`ticket ${id} (${ticket.type})`)
     return json({ id, type: ticket.type })
   } catch (err) {

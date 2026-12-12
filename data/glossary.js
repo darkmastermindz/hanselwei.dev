@@ -65,6 +65,11 @@ export const glossary = {
     short: 'Continuous integration and delivery: every code change is built, tested and shipped automatically.',
     href: 'https://en.wikipedia.org/wiki/CI/CD'
   },
+  clt: {
+    term: 'CLT',
+    short: 'Charlotte, North Carolina: the code of its airport, and what locals call the city.',
+    href: 'https://en.wikipedia.org/wiki/Charlotte_Douglas_International_Airport'
+  },
   cli: {
     term: 'CLI',
     short: 'Command-line interface: a program you use by typing commands in a terminal.',

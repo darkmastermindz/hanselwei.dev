@@ -323,12 +323,23 @@ export const TICKET_BODIES = [
   '{"type":"hug","message":"\\u200b\\u0000\\u202e"}',
   '{"type":"hug","message":["hi"]}',
   '{"type":"hug","message":{"toString":"hi"}}',
-  '{"type":"hug","message":"hi","options":"rough-day"}',
-  '{"type":"hug","message":"hi","options":{"0":"rough-day"}}',
-  '{"type":"hug","message":"hi","options":["__proto__"]}',
-  '{"type":"hug","message":"hi","options":["cosmetic"]}',
-  '{"type":"hug","message":"hi","options":[{"id":"rough-day"}]}',
-  '{"type":"bug","message":"hi","options":["cosmetic","on-fire"]}',
+  '{"type":"hug","message":"hi","choices":"rough-day"}',
+  '{"type":"hug","message":"hi","choices":["rough-day"]}',
+  '{"type":"hug","message":"hi","choices":{"for":"rough-day"}}',
+  '{"type":"hug","message":"hi","choices":{"__proto__":["rough-day"]}}',
+  '{"type":"hug","message":"hi","choices":{"constructor":["rough-day"]}}',
+  '{"type":"hug","message":"hi","choices":{"for":["__proto__"]}}',
+  '{"type":"hug","message":"hi","choices":{"for":["cosmetic"]}}',
+  '{"type":"hug","message":"hi","choices":{"severity":["cosmetic"]}}',
+  '{"type":"hug","message":"hi","choices":{"for":[{"id":"rough-day"}]}}',
+  '{"type":"bug","message":"hi","choices":{"severity":["cosmetic","on-fire"]}}',
+  '{"type":"hug","message":"","choices":{"for":[]}}',
+  '{"type":"bug","message":"","choices":{"severity":["broken"]}}',
+  '{"type":"brunch","message":"hi","choices":{"what":["coffee"]}}',
+  '{"type":"brunch","message":"hi","name":"Ada","email":"ada@example.com"}',
+  '{"type":"brunch","message":"hi","choices":{"what":["coffee"]},"name":"Ada","email":"ada@example.com","phone":"call me"}',
+  '{"type":"sidequest","message":"hi","choices":{"how":["video"],"remind":["1-day"]},"name":"Ada","email":"ada@example.com","phone":"7045550123"}',
+  '{"type":"sidequest","message":"hi","fields":["x"],"choices":{"how":["video"],"remind":["1-day"]},"name":"Ada","email":"ada@example.com","phone":"7045550123"}',
   '{"type":"hug","message":"hi","signed":true}',
   '{"type":"hug","message":"hi","signed":true,"name":"Ada","email":"not an email"}',
   '{"type":"hug","message":"hi","signed":true,"name":"Ada","email":"a@b"}',
@@ -354,3 +365,31 @@ export const BAD_EMAILS = [
   'javascript:alert(1)@b.com',
   `${'a'.repeat(250)}@b.com`
 ]
+
+// Sidequest blanks (utils/tickets.mjs): each is refused, with the others filled in well
+export const BAD_SIDEQUEST_FIELDS = [
+  ['title', ''],
+  ['title', '   '],
+  ['title', ['Hike']],
+  ['date', ''],
+  ['date', '2026-02-30'],
+  ['date', '2026-13-01'],
+  ['date', '12/20/2026'],
+  ['date', '2026-12-20T10:00'],
+  ['date', '2020-01-01'],
+  ['date', '2099-01-01'],
+  ['start', '9am'],
+  ['start', '24:00'],
+  ['start', '09:60'],
+  ['end', '06:00'],
+  ['end', '06:30'],
+  ['timezone', ''],
+  ['timezone', 'Mars/Olympus_Mons'],
+  ['timezone', '__proto__'],
+  ['timezone', 'america/new_york'],
+  ['location', ''],
+  ['location', { toString: 'x' }]
+]
+
+// Callback numbers a sidequest or brunch refuses
+export const BAD_PHONES = ['123', '555-01', 'call me', '+1 (704) 555-0123 ext 9', '7045550123\r\nX-Header: y', '<script>', '1'.repeat(16), '++17045550123', '+'.padEnd(40, '1')]

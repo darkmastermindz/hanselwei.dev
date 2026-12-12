@@ -15,12 +15,18 @@ test('every pad has a label, a title, a tagline, its boxes and its lines', () =>
     assert.ok(!ids.has(type.id), `${type.id} twice`)
     ids.add(type.id)
     assert.ok(type.label && type.emoji && type.pad && type.tagline && type.message.label && type.message.placeholder, type.id)
-    assert.ok(['radio', 'checkbox'].includes(type.choice.kind), type.id)
-    assert.ok(type.choice.legend, type.id)
-    assert.ok(type.choice.options.length >= 2, type.id)
-    const options = new Set(type.choice.options.map(o => o.id))
-    assert.equal(options.size, type.choice.options.length, `${type.id}: box ids are unique`)
-    for (const option of type.choice.options) assert.ok(ID.test(option.id) && option.label, `${type.id}/${option.id}`)
+    assert.ok(type.choices.length >= 2, `${type.id}: more than one set of boxes, so it isn't just a write-in form`)
+    assert.equal(new Set(type.choices.map(g => g.id)).size, type.choices.length, `${type.id}: group ids are unique`)
+    for (const group of type.choices) {
+      assert.match(group.id, ID)
+      assert.ok(['radio', 'checkbox'].includes(group.kind), `${type.id}/${group.id}`)
+      assert.ok(group.legend && group.options.length >= 2, `${type.id}/${group.id}`)
+      assert.equal(new Set(group.options.map(o => o.id)).size, group.options.length, `${type.id}/${group.id}: box ids are unique`)
+      for (const option of group.options) assert.ok(ID.test(option.id) && option.label, `${type.id}/${group.id}/${option.id}`)
+    }
+    for (const field of type.fields ?? []) assert.ok(ID.test(field.id) && field.label && ['text', 'date', 'time', 'select'].includes(field.input), `${type.id}/${field.id}`)
+    assert.ok(typeof type.contact.required === 'boolean' && ['none', 'optional', 'required'].includes(type.contact.phone), type.id)
+    assert.equal(typeof type.message.required, 'boolean', type.id)
   }
 })
 
@@ -41,6 +47,23 @@ const contrast = (a, b) => {
 test('ink and accent text are readable on every paper', () => {
   for (const [, name, paper, accent] of page.matchAll(/\.paper-([a-z]+) \{ --paper: (#[0-9a-f]{6}); --accent: (#[0-9a-f]{6}); \}/g)) {
     assert.ok(contrast(accent, paper) >= 4.5, `${name}: accent ${contrast(accent, paper).toFixed(2)}`)
-    for (const ink of ['#1c1917', '#44403c', '#991b1b']) assert.ok(contrast(ink, paper) >= 4.5, `${name}: ${ink} ${contrast(ink, paper).toFixed(2)}`)
+    for (const ink of ['#1c1917', '#44403c', '#991b1b', '#14532d']) assert.ok(contrast(ink, paper) >= 4.5, `${name}: ${ink} ${contrast(ink, paper).toFixed(2)}`)
   }
+})
+
+test('a sidequest asks for everything a calendar invite has', () => {
+  const quest = TICKET_TYPES.find(t => t.id === 'sidequest')
+  assert.deepEqual(quest.fields.map(f => f.id), ['title', 'date', 'start', 'end', 'timezone', 'location'])
+  assert.deepEqual(quest.contact, { required: true, phone: 'required' })
+  assert.ok(quest.message.required)
+  assert.ok(quest.choices.find(g => g.id === 'remind').required)
+})
+
+test('brunch or coffee: Charlotte locals get "CLT forever 💚", and CLT is in the glossary', async () => {
+  const brunch = TICKET_TYPES.find(t => t.id === 'brunch')
+  const where = brunch.choices.find(g => g.id === 'where')
+  assert.deepEqual(where.options.find(o => o.id === 'charlotte'), { id: 'charlotte', label: 'Charlotte local only', note: 'CLT forever 💚' })
+  const { glossary } = await import('../../data/glossary.js')
+  assert.equal(glossary.clt.term, 'CLT')
+  assert.match(page, /<TermText :text="note" \/>/)
 })

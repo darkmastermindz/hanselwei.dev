@@ -45,57 +45,99 @@
               <p class="sheet__tagline">{{ type.tagline }}</p>
             </header>
 
-            <fieldset class="sheet__choice" :aria-describedby="fieldError('options') ? 'err-options' : 'choice-hint'">
-              <legend>{{ type.choice.legend }}</legend>
-              <p id="choice-hint" class="sheet__hint">{{ type.choice.kind === 'radio' ? 'Pick one (optional).' : 'Tick any that apply.' }}</p>
+            <!-- Blanks to fill in (a sidequest's calendar details) -->
+            <div v-if="type.fields" class="blanks">
+              <div v-for="field in type.fields" :key="field.id" class="field" :class="{ 'field--wide': field.input === 'text' }">
+                <label :for="`f-${field.id}`">{{ field.label }}</label>
+                <select
+                  v-if="field.input === 'select'"
+                  :id="`f-${field.id}`"
+                  v-model="values[field.id]"
+                  required
+                  :aria-invalid="fieldError(`field:${field.id}`) ? 'true' : undefined"
+                  :aria-describedby="fieldError(`field:${field.id}`) ? `err-f-${field.id}` : undefined"
+                >
+                  <option value="" disabled>Choose one…</option>
+                  <option v-for="option in field.options" :key="option.id" :value="option.id">{{ option.label }}</option>
+                </select>
+                <input
+                  v-else
+                  :id="`f-${field.id}`"
+                  v-model="values[field.id]"
+                  :type="field.input"
+                  required
+                  :maxlength="field.max"
+                  :min="field.input === 'date' ? today || undefined : undefined"
+                  :autocomplete="field.autocomplete"
+                  :aria-invalid="fieldError(`field:${field.id}`) ? 'true' : undefined"
+                  :aria-describedby="fieldError(`field:${field.id}`) ? `err-f-${field.id}` : undefined"
+                />
+                <p v-if="fieldError(`field:${field.id}`)" :id="`err-f-${field.id}`" class="field-error">{{ error.text }}</p>
+              </div>
+            </div>
+
+            <!-- Tick boxes: pick one, or tick any -->
+            <fieldset
+              v-for="group in type.choices"
+              :id="`group-${group.id}`"
+              :key="group.id"
+              class="sheet__choice"
+              :aria-describedby="fieldError(`choice:${group.id}`) ? `hint-${group.id} err-${group.id}` : `hint-${group.id}`"
+            >
+              <legend>{{ group.legend }}</legend>
+              <p :id="`hint-${group.id}`" class="sheet__hint">{{ hint(group) }}</p>
               <div class="boxes">
-                <label v-for="option in type.choice.options" :key="option.id" class="box">
+                <label v-for="option in group.options" :key="option.id" class="box">
                   <input
-                    v-if="type.choice.kind === 'radio'"
-                    v-model="radioPick"
-                    type="radio"
-                    :name="`choice-${type.id}`"
+                    :type="group.kind"
+                    :name="`choice-${type.id}-${group.id}`"
                     :value="option.id"
+                    :checked="ticks[group.id]?.includes(option.id)"
+                    @change="tick(group, option.id, $event.target.checked)"
                   />
-                  <input v-else v-model="picks" type="checkbox" :value="option.id" />
                   <span>{{ option.label }}</span>
                 </label>
               </div>
-              <p v-if="fieldError('options')" id="err-options" class="field-error">{{ error.text }}</p>
+              <div class="notes" aria-live="polite">
+                <p v-for="note in tickedNotes({ choices: [group] }, ticks)" :key="note" class="note"><TermText :text="note" /></p>
+              </div>
+              <p v-if="fieldError(`choice:${group.id}`)" :id="`err-${group.id}`" class="field-error">{{ error.text }}</p>
             </fieldset>
 
             <div class="field">
               <label for="ticket-message">{{ type.message.label }}</label>
               <textarea
                 id="ticket-message"
-                ref="messageEl"
                 v-model="message"
                 class="lined"
                 rows="5"
-                required
+                :required="type.message.required"
                 :maxlength="LIMITS.message"
                 :placeholder="type.message.placeholder"
                 :aria-invalid="fieldError('message') ? 'true' : undefined"
                 :aria-describedby="fieldError('message') ? 'err-message count-message' : 'count-message'"
               ></textarea>
-              <p id="count-message" class="sheet__hint">{{ message.length }} of {{ LIMITS.message }} characters</p>
+              <p id="count-message" class="sheet__hint">
+                {{ message.length }} of {{ LIMITS.message }} characters{{ type.message.required ? '' : ' (optional if you tick a box)' }}
+              </p>
               <p v-if="fieldError('message')" id="err-message" class="field-error">{{ error.text }}</p>
             </div>
 
-            <label class="box sign">
+            <p v-if="type.contact.required" class="sign">Your details, so I can reach you</p>
+            <label v-else class="box sign">
               <input v-model="signed" type="checkbox" />
               <span>Sign it, so I can write back</span>
             </label>
 
-            <div v-if="signed" class="signature">
+            <div v-if="isSigned" class="signature">
               <div class="field">
                 <label for="ticket-name">From</label>
                 <input
                   id="ticket-name"
-                  ref="nameEl"
                   v-model="name"
                   type="text"
                   autocomplete="name"
+                  required
                   :maxlength="LIMITS.name"
                   :aria-invalid="fieldError('name') ? 'true' : undefined"
                   :aria-describedby="fieldError('name') ? 'err-name' : undefined"
@@ -106,15 +148,29 @@
                 <label for="ticket-email">Reply to (email)</label>
                 <input
                   id="ticket-email"
-                  ref="emailEl"
                   v-model="email"
                   type="email"
                   autocomplete="email"
+                  required
                   :maxlength="LIMITS.email"
                   :aria-invalid="fieldError('email') ? 'true' : undefined"
                   :aria-describedby="fieldError('email') ? 'err-email' : undefined"
                 />
                 <p v-if="fieldError('email')" id="err-email" class="field-error">{{ error.text }}</p>
+              </div>
+              <div v-if="type.contact.phone !== 'none'" class="field">
+                <label for="ticket-phone">Callback number{{ type.contact.phone === 'optional' ? ' (optional)' : '' }}</label>
+                <input
+                  id="ticket-phone"
+                  v-model="phone"
+                  type="tel"
+                  autocomplete="tel"
+                  :required="type.contact.phone === 'required'"
+                  :maxlength="LIMITS.phone"
+                  :aria-invalid="fieldError('phone') ? 'true' : undefined"
+                  :aria-describedby="fieldError('phone') ? 'err-phone' : undefined"
+                />
+                <p v-if="fieldError('phone')" id="err-phone" class="field-error">{{ error.text }}</p>
               </div>
             </div>
 
@@ -133,9 +189,10 @@
             <dl class="stub__facts">
               <div><dt>Ticket</dt><dd>#{{ sent.number }}</dd></div>
               <div><dt>Pad</dt><dd>{{ type.pad }}</dd></div>
-              <div v-if="sent.options.length"><dt>{{ type.choice.legend }}</dt><dd>{{ sent.options.join(', ') }}</dd></div>
+              <div v-for="row in sent.rows" :key="row.label"><dt>{{ row.label }}</dt><dd>{{ row.value }}</dd></div>
               <div><dt>Signed</dt><dd>{{ sent.name || 'No, it went in unsigned' }}</dd></div>
             </dl>
+            <p v-for="note in sent.notes" :key="note" class="note"><TermText :text="note" /></p>
             <p>
               Thanks! I read every one.<template v-if="sent.email"> I'll write back to {{ sent.email }} when I can.</template>
             </p>
@@ -152,12 +209,12 @@
 
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { LIMITS, TICKET_TYPES, ticketType, validateTicket } from '~/utils/tickets.mjs'
+import { LIMITS, TICKET_TYPES, ticketType, tickedNotes, validateTicket } from '~/utils/tickets.mjs'
 
 useHead({
   title: 'Support tickets · Hansel Wei',
   meta: [
-    { name: 'description', content: 'Tear a ticket off a notepad: send a hug, a note, a thank-you, a bug report, a wish or a compliment.' },
+    { name: 'description', content: 'Tear a ticket off a notepad: a hug, a note, a thank-you, a bug report, a wish, a compliment, brunch or coffee, or a sidequest.' },
     { name: 'robots', content: 'noindex' }
   ]
 })
@@ -168,38 +225,51 @@ const router = useRouter()
 const typeId = ref(null)
 const unknownType = ref('')
 const stage = ref('writing') // writing → tearing → sent
-const picks = ref([])
-const radioPick = ref(null)
+const ticks = ref({}) // { group: [option, …] }
+const values = ref({}) // the pad's blanks
 const message = ref('')
 const signed = ref(false)
 const name = ref('')
 const email = ref('')
+const phone = ref('')
 const error = ref(null) // { text, field }
 const sent = ref(null)
 const announcement = ref('')
-
-const messageEl = ref(null)
-const nameEl = ref(null)
-const emailEl = ref(null)
+const today = ref('') // the visitor's own date, for the date picker's earliest day
 const stubHeading = ref(null)
 
 const type = computed(() => ticketType(typeId.value))
-const options = computed(() => (type.value?.choice.kind === 'radio' ? (radioPick.value ? [radioPick.value] : []) : picks.value))
+const isSigned = computed(() => Boolean(type.value?.contact.required) || signed.value)
 const fieldError = field => error.value?.field === field
+
+const hint = group =>
+  group.kind === 'checkbox' ? 'Tick any that apply.' : group.required ? 'Pick one.' : 'Pick one (optional).'
+
+// A radio keeps one pick; a checkbox adds or takes away its own
+const tick = (group, id, on) => {
+  const now = ticks.value[group.id] ?? []
+  ticks.value = { ...ticks.value, [group.id]: group.kind === 'radio' ? (on ? [id] : now) : on ? [...now, id] : now.filter(x => x !== id) }
+}
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 // ?type=hug opens that pad; anything else is just shown back as unknown (as text)
 onMounted(() => {
+  const d = new Date()
+  today.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   const asked = Array.isArray(route.query.type) ? route.query.type[0] : route.query.type
   if (ticketType(asked)) typeId.value = asked
   else if (typeof asked === 'string' && asked) unknownType.value = asked.slice(0, 40)
 })
 
-// A different pad: its own boxes, the same words, and the address bar says which pad it is
+const freshSheet = t => {
+  ticks.value = Object.fromEntries((t?.choices ?? []).map(g => [g.id, []]))
+  values.value = Object.fromEntries((t?.fields ?? []).map(f => [f.id, '']))
+}
+
+// A different pad: its own boxes and blanks, the same words, and the address bar says which pad it is
 watch(typeId, id => {
-  picks.value = []
-  radioPick.value = null
+  freshSheet(ticketType(id))
   error.value = null
   unknownType.value = ''
   if (stage.value === 'sent') {
@@ -215,14 +285,43 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 const focusField = async field => {
   await nextTick()
-  const el = { message: messageEl, name: nameEl, email: emailEl }[field]?.value
-  if (el) el.focus()
-  else if (field === 'options') document.querySelector('.sheet__choice input')?.focus()
+  if (!field) return
+  const [kind, id] = field.split(':')
+  const el =
+    kind === 'choice'
+      ? document.querySelector(`#group-${id} input`)
+      : kind === 'field'
+        ? document.getElementById(`f-${id}`)
+        : document.getElementById(`ticket-${field}`)
+  el?.focus()
+}
+
+// What the stub lists: the blanks, then each group's ticks, as written on the pad
+const stubRows = ticket => {
+  const t = ticketType(ticket.type)
+  const rows = (t.fields ?? []).map(f => ({
+    label: f.label.split(' (')[0],
+    value: f.input === 'select' ? f.options.find(o => o.id === ticket.fields[f.id])?.label : ticket.fields[f.id]
+  }))
+  for (const group of t.choices) {
+    const picked = group.options.filter(o => ticket.choices[group.id].includes(o.id)).map(o => o.label)
+    if (picked.length) rows.push({ label: group.legend, value: picked.join(', ') })
+  }
+  return rows
 }
 
 const send = async () => {
   if (stage.value !== 'writing') return
-  const body = { type: typeId.value, options: options.value, message: message.value, signed: signed.value, name: name.value, email: email.value }
+  const body = {
+    type: typeId.value,
+    choices: ticks.value,
+    ...(type.value.fields && { fields: values.value }),
+    message: message.value,
+    signed: isSigned.value,
+    name: name.value,
+    email: email.value,
+    phone: phone.value
+  }
   const checked = validateTicket(body)
   if (!checked.ticket) {
     error.value = { text: checked.error, field: checked.field }
@@ -237,10 +336,10 @@ const send = async () => {
     const reply = await res.json().catch(() => ({}))
     if (!res.ok) throw Object.assign(new Error(reply.error || "The ticket didn't go through. Try again in a minute."), { field: reply.field })
     await tearing
-    const labels = Object.fromEntries(type.value.choice.options.map(o => [o.id, o.label]))
     sent.value = {
       number: String(reply.id ?? '').replace(/[^a-z0-9]/gi, '').slice(0, 8).toUpperCase() || '1',
-      options: checked.ticket.options.map(id => labels[id]),
+      rows: stubRows(checked.ticket),
+      notes: tickedNotes(type.value, checked.ticket.choices),
       name: checked.ticket.name,
       email: checked.ticket.email
     }
@@ -250,13 +349,13 @@ const send = async () => {
     await tearing
     stage.value = 'writing'
     announcement.value = ''
-    const field = ['options', 'message', 'name', 'email'].includes(err.field) ? err.field : null
+    const field = typeof err.field === 'string' && /^(?:choice:[a-z0-9-]+|field:[a-z0-9-]+|message|name|email|phone)$/.test(err.field) ? err.field : null
     error.value = { text: err.message || 'Something went wrong.', field }
     if (field) focusField(field)
   }
 }
 
-// Once the stub has flipped in, focus goes to it (the button that sent it is gone)
+// Once the stub has flipped in, focus goes to it (the button that sent it is gone),
 // and after "Write another", to the fresh sheet's lines
 let focusOnEnter = null
 const entered = () => {
@@ -267,8 +366,7 @@ const entered = () => {
 
 const another = () => {
   message.value = ''
-  picks.value = []
-  radioPick.value = null
+  freshSheet(type.value)
   sent.value = null
   stage.value = 'writing'
   announcement.value = 'A fresh sheet.'
@@ -310,6 +408,8 @@ h1 {
 .paper-peach { --paper: #ffedd5; --accent: #9a3412; }
 .paper-lilac { --paper: #ede9fe; --accent: #5b21b6; }
 .paper-sky { --paper: #e0f2fe; --accent: #075985; }
+.paper-latte { --paper: #f5ebe0; --accent: #7c2d12; }
+.paper-moss { --paper: #ecfccb; --accent: #3f6212; }
 .paper-blank { --paper: #f5f5f4; --accent: #44403c; }
 
 /* The pads to pick from */
@@ -504,6 +604,25 @@ h1 {
   margin-bottom: 1rem;
 }
 
+/* Blanks to fill in, two to a row where there's room; text blanks take the whole row */
+.blanks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.field--wide {
+  grid-column: 1 / -1;
+}
+
+.note {
+  margin-top: 0.35rem;
+  font-weight: 700;
+  color: #14532d;
+  animation: unfold 0.25s ease-out;
+}
+
 .field label {
   display: block;
   font-weight: 700;
@@ -512,6 +631,7 @@ h1 {
 }
 
 .field input,
+.field select,
 .field textarea {
   width: 100%;
   border: 0;
@@ -536,6 +656,7 @@ h1 {
 }
 
 .field input:focus-visible,
+.field select:focus-visible,
 .field textarea:focus-visible,
 .box input:focus-visible {
   outline: 3px solid var(--accent);
@@ -709,6 +830,7 @@ h1 {
 
   .sheet--tearing,
   .stamp,
+  .note,
   .signature {
     animation: none;
   }

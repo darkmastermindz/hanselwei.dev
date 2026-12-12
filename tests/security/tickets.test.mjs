@@ -4,8 +4,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DAILY_LIMIT, handleTickets } from '../../netlify/functions/tickets.mjs'
-import { LIMITS, TICKET_TYPES, cleanText, isEmail, ticketType, validateTicket } from '../../utils/tickets.mjs'
-import { BAD_EMAILS, PROTOTYPE_KEYS, TICKET_BODIES, XSS_HTML } from './payloads.mjs'
+import { LIMITS, TICKET_TYPES, cleanText, isEmail, isPhone, ticketMetadata, tickedNotes, ticketType, validateTicket } from '../../utils/tickets.mjs'
+import { BAD_EMAILS, BAD_PHONES, BAD_SIDEQUEST_FIELDS, PROTOTYPE_KEYS, TICKET_BODIES, XSS_HTML } from './payloads.mjs'
 
 // An in-memory stand-in for a Netlify Blobs store, with its conditional writes
 const memoryStore = () => {
@@ -23,8 +23,12 @@ const memoryStore = () => {
   return {
     blobs,
     get: async (key, { type } = {}) => read(key, type),
-    getWithMetadata: async (key, { type } = {}) => (blobs.has(key) ? { data: read(key, type), etag: blobs.get(key).etag, metadata: {} } : null),
-    setJSON: async (key, value, options) => put(key, JSON.stringify(value), options)
+    getWithMetadata: async (key, { type } = {}) => (blobs.has(key) ? { data: read(key, type), etag: blobs.get(key).etag, metadata: blobs.get(key).metadata ?? {} } : null),
+    setJSON: async (key, value, options = {}) => {
+      const result = put(key, JSON.stringify(value), options)
+      if (result.modified) blobs.get(key).metadata = options.metadata
+      return result
+    }
   }
 }
 
@@ -32,18 +36,28 @@ const SITE = 'https://www.hanselwei.dev'
 const post = (body, headers = {}) =>
   new Request(`${SITE}/api/tickets`, { method: 'POST', headers: { 'content-type': 'application/json', origin: SITE, 'sec-fetch-site': 'same-origin', ...headers }, body })
 const tickets = store => [...store.blobs.keys()].filter(k => k.startsWith('tickets/'))
-const GOOD = { type: 'hug', options: ['rough-day'], message: 'Hang in there', signed: false }
+const GOOD = { type: 'hug', choices: { for: ['rough-day'] }, message: 'Hang in there', signed: false }
+const NOW = Date.UTC(2026, 11, 12, 15)
+const QUEST = {
+  type: 'sidequest',
+  fields: { title: 'Sunrise hike', date: '2026-12-20', start: '06:30', end: '10:00', timezone: 'America/New_York', location: 'Crowders Mountain, Kings Pinnacle trailhead' },
+  choices: { how: ['in-person'], remind: ['1-day'], bring: ['water', 'snacks'] },
+  message: 'Up to the pinnacle for sunrise, then breakfast.',
+  name: 'Ada',
+  email: 'ada@example.com',
+  phone: '+1 (704) 555-0123'
+}
 
 test('a good ticket is kept with only its known fields', async () => {
   const store = memoryStore()
   const res = await handleTickets(post(JSON.stringify({ ...GOOD, extra: 'x', name: 'ignored when unsigned', isAdmin: true })), { store, ip: '1.1.1.1', now: Date.UTC(2026, 11, 12), newId: () => 'abc' })
   assert.equal(res.status, 200)
   assert.deepEqual(await res.json(), { id: 'abc', type: 'hug' })
-  assert.deepEqual(tickets(store), ['tickets/2026-12-12/abc'])
-  const kept = await store.get('tickets/2026-12-12/abc', { type: 'json' })
-  assert.deepEqual(Object.keys(kept).sort(), ['at', 'email', 'id', 'message', 'name', 'options', 'signed', 'type'])
-  assert.equal(kept.name, null)
-  assert.equal(kept.email, null)
+  assert.deepEqual(tickets(store), ['tickets/hug/2026-12-12/abc'])
+  const kept = await store.get('tickets/hug/2026-12-12/abc', { type: 'json' })
+  assert.deepEqual(Object.keys(kept).sort(), ['at', 'choices', 'email', 'fields', 'id', 'message', 'name', 'phone', 'signed', 'type'])
+  assert.deepEqual(kept.choices, { for: ['rough-day'], size: [] })
+  assert.deepEqual([kept.name, kept.email, kept.phone], [null, null, null])
 })
 
 test('hostile bodies are refused, and nothing is kept', async () => {
@@ -106,7 +120,7 @@ test('nothing a visitor wrote, nor their address, is logged', async t => {
   const lines = []
   t.mock.method(console, 'log', (...args) => lines.push(args.join(' ')))
   t.mock.method(console, 'error', (...args) => lines.push(args.join(' ')))
-  const body = { type: 'note', options: [], message: 'my secret message', signed: true, name: 'Ada Lovelace', email: 'ada@example.com' }
+  const body = { type: 'note', choices: {}, message: 'my secret message', signed: true, name: 'Ada Lovelace', email: 'ada@example.com' }
   assert.equal((await handleTickets(post(JSON.stringify(body)), { store: memoryStore(), ip: '9.9.9.9' })).status, 200)
   assert.doesNotMatch(lines.join('\n'), /secret message|Ada|ada@example|9\.9\.9\.9/)
 })
@@ -144,9 +158,92 @@ test('words are kept as plain text: trimmed, cut to size, without unseen charact
   }
 })
 
-test('boxes: only the pad’s own, each once, and one for a pick-one pad', () => {
-  assert.deepEqual(validateTicket({ ...GOOD, options: ['rough-day', 'rough-day', 'big-win'] }).ticket.options, ['rough-day', 'big-win'])
-  assert.deepEqual(validateTicket({ ...GOOD, options: undefined }).ticket.options, [])
-  assert.equal(validateTicket({ type: 'bug', message: 'x', options: ['broken', 'on-fire'] }).field, 'options')
-  assert.deepEqual(validateTicket({ type: 'bug', message: 'x', options: ['broken'] }).ticket.options, ['broken'])
+test('boxes: only the pad’s own, each once, and one for a pick-one group', () => {
+  assert.deepEqual(validateTicket({ ...GOOD, choices: { for: ['rough-day', 'rough-day', 'big-win'] } }).ticket.choices.for, ['rough-day', 'big-win'])
+  assert.deepEqual(validateTicket({ ...GOOD, choices: undefined }).ticket.choices, { for: [], size: [] })
+  assert.equal(validateTicket({ type: 'bug', message: 'x', choices: { severity: ['broken', 'on-fire'] } }).field, 'choice:severity')
+  assert.deepEqual(validateTicket({ type: 'bug', message: 'x', choices: { severity: ['broken'], device: ['foldable'] } }).ticket.choices, { severity: ['broken'], where: [], device: ['foldable'] })
+})
+
+test('a sheet can be all tick boxes, unless the pad needs words', () => {
+  assert.ok(validateTicket({ type: 'compliment', choices: { for: ['vibes'], level: ['legendary'] }, message: '' }).ticket)
+  assert.equal(validateTicket({ type: 'compliment', choices: {}, message: '' }).field, 'message')
+  assert.equal(validateTicket({ type: 'bug', choices: { severity: ['broken'] }, message: '' }).field, 'message')
+})
+
+test('brunch and coffee: pick which, sign it, and Charlotte locals get their note', () => {
+  const brunch = { type: 'brunch', choices: { what: ['coffee'], where: ['charlotte'] }, message: '', name: 'Ada', email: 'ada@example.com' }
+  const { ticket } = validateTicket(brunch)
+  assert.equal(ticket.signed, true)
+  assert.equal(ticket.phone, null)
+  assert.deepEqual(tickedNotes(ticketType('brunch'), ticket.choices), ['CLT forever 💚'])
+  assert.deepEqual(tickedNotes(ticketType('brunch'), { ...ticket.choices, where: ['video'] }), [])
+  assert.equal(validateTicket({ ...brunch, choices: { where: ['charlotte'] } }).field, 'choice:what')
+  // Signing isn't optional here: no name, or no address, is refused even with signed: false
+  assert.equal(validateTicket({ ...brunch, signed: false, name: '' }).field, 'name')
+  assert.equal(validateTicket({ ...brunch, email: '' }).field, 'email')
+  assert.equal(validateTicket({ ...brunch, phone: '704.555.0123' }).ticket.phone, '704.555.0123')
+})
+
+test('a sidequest needs every calendar detail, and sensible ones', () => {
+  const { ticket } = validateTicket(QUEST, { now: NOW })
+  assert.deepEqual(ticket.fields, QUEST.fields)
+  assert.equal(ticket.phone, '+1 (704) 555-0123')
+  for (const [id, value] of BAD_SIDEQUEST_FIELDS) {
+    const result = validateTicket({ ...QUEST, fields: { ...QUEST.fields, [id]: value } }, { now: NOW })
+    assert.equal(result.field, `field:${id}`, `${id}: ${JSON.stringify(value)}`)
+  }
+  const { fields, ...noFields } = QUEST
+  assert.equal(validateTicket(noFields, { now: NOW }).field, 'field:title')
+  assert.equal(validateTicket({ ...QUEST, phone: '' }, { now: NOW }).field, 'phone')
+  assert.equal(validateTicket({ ...QUEST, choices: { how: ['video'] } }, { now: NOW }).field, 'choice:remind')
+  assert.equal(validateTicket({ ...QUEST, message: '' }, { now: NOW }).field, 'message')
+  // Blanks other pads don't have are dropped
+  assert.deepEqual(validateTicket({ ...GOOD, fields: { title: 'x' } }).ticket.fields, {})
+  // Line breaks in a blank become spaces (they're one line on an invite)
+  assert.equal(validateTicket({ ...QUEST, fields: { ...QUEST.fields, location: 'Kings\r\nPinnacle' } }, { now: NOW }).ticket.fields.location, 'Kings Pinnacle')
+})
+
+test('callback numbers: 7 to 15 digits as people write them, nothing else', () => {
+  for (const phone of BAD_PHONES) {
+    assert.equal(isPhone(phone), false, phone)
+    assert.equal(validateTicket({ ...QUEST, phone }, { now: NOW }).field, 'phone', phone)
+  }
+  for (const phone of ['7045550123', '+1 704 555 0123', '(704) 555-0123', '+44 20 7946 0958']) assert.equal(isPhone(phone), true, phone)
+})
+
+test('each kind of ticket is kept apart, with metadata that lists it without opening it', async () => {
+  const store = memoryStore()
+  const send = (body, id) => handleTickets(post(JSON.stringify(body)), { store, ip: '1.1.1.1', now: NOW, newId: () => id })
+  assert.equal((await send(QUEST, 'q1')).status, 200)
+  assert.equal((await send(GOOD, 'h1')).status, 200)
+  assert.equal((await send({ type: 'brunch', choices: { what: ['brunch'], where: ['charlotte'] }, message: '', name: 'Ada', email: 'ada@example.com' }, 'b1')).status, 200)
+  assert.deepEqual(tickets(store).sort(), ['tickets/brunch/2026-12-12/b1', 'tickets/hug/2026-12-12/h1', 'tickets/sidequest/2026-12-12/q1'])
+  const { metadata } = await store.getWithMetadata('tickets/sidequest/2026-12-12/q1')
+  assert.deepEqual(metadata, {
+    type: 'sidequest',
+    pad: 'Sidequest Proposal',
+    id: 'q1',
+    at: new Date(NOW).toISOString(),
+    signed: true,
+    hasPhone: true,
+    ticks: ['how:in-person', 'remind:1-day', 'bring:water', 'bring:snacks'],
+    words: QUEST.message.length,
+    date: '2026-12-20',
+    start: '06:30',
+    end: '10:00',
+    timezone: 'America/New_York'
+  })
+  assert.deepEqual((await store.getWithMetadata('tickets/brunch/2026-12-12/b1')).metadata.ticks, ['what:brunch', 'where:charlotte'])
+  // Metadata never holds who sent it or what they wrote
+  for (const key of tickets(store)) {
+    const text = JSON.stringify((await store.getWithMetadata(key)).metadata)
+    assert.doesNotMatch(text, /Ada|example\.com|555|pinnacle|Hang in there|Crowders/i, key)
+    assert.ok(text.length < 1024, `${key}: metadata stays small`)
+  }
+})
+
+test('metadata is only made from a checked ticket', () => {
+  const { ticket } = validateTicket(GOOD)
+  assert.deepEqual(Object.keys(ticketMetadata(ticket, { id: 'x', at: 'now' })).sort(), ['at', 'hasPhone', 'id', 'pad', 'signed', 'ticks', 'type', 'words'])
 })
