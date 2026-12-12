@@ -299,3 +299,97 @@ export const BAD_SEARCH_ENGINE_IDS = [
 
 // config.toml [about_card] first: only "text" or "json" (utils/aboutCard.js aboutCardConfig)
 export const BAD_ABOUT_FIRST = ['JSON', 'Text', ' json', 'yaml', '', '__proto__', 'constructor', 'toString', '<script>alert(1)</script>', 1, 0, true, false, ['json'], { json: true }]
+
+// POST /api/tickets bodies (netlify/functions/tickets.mjs, utils/tickets.mjs): none of these is a ticket
+export const TICKET_BODIES = [
+  '',
+  'null',
+  '[]',
+  '"hug"',
+  '{id:"hug"}',
+  '{"type":null,"message":"hi"}',
+  '{"type":1,"message":"hi"}',
+  '{"type":["hug"],"message":"hi"}',
+  '{"type":"__proto__","message":"hi"}',
+  '{"type":"constructor","message":"hi"}',
+  '{"type":"toString","message":"hi"}',
+  '{"__proto__":{"type":"hug"},"message":"hi"}',
+  '{"type":"HUG","message":"hi"}',
+  '{"type":"hug ","message":"hi"}',
+  '{"type":"../limits","message":"hi"}',
+  '{"type":"hug"}',
+  '{"type":"hug","message":""}',
+  '{"type":"hug","message":"   \\n\\t "}',
+  '{"type":"hug","message":"\\u200b\\u0000\\u202e"}',
+  '{"type":"hug","message":["hi"]}',
+  '{"type":"hug","message":{"toString":"hi"}}',
+  '{"type":"hug","message":"hi","choices":"rough-day"}',
+  '{"type":"hug","message":"hi","choices":["rough-day"]}',
+  '{"type":"hug","message":"hi","choices":{"for":"rough-day"}}',
+  '{"type":"hug","message":"hi","choices":{"__proto__":["rough-day"]}}',
+  '{"type":"hug","message":"hi","choices":{"constructor":["rough-day"]}}',
+  '{"type":"hug","message":"hi","choices":{"for":["__proto__"]}}',
+  '{"type":"hug","message":"hi","choices":{"for":["cosmetic"]}}',
+  '{"type":"hug","message":"hi","choices":{"severity":["cosmetic"]}}',
+  '{"type":"hug","message":"hi","choices":{"for":[{"id":"rough-day"}]}}',
+  '{"type":"bug","message":"hi","choices":{"severity":["cosmetic","on-fire"]}}',
+  '{"type":"hug","message":"","choices":{"for":[]}}',
+  '{"type":"bug","message":"","choices":{"severity":["broken"]}}',
+  '{"type":"brunch","message":"hi","choices":{"what":["coffee"]}}',
+  '{"type":"brunch","message":"hi","name":"Ada","email":"ada@example.com"}',
+  '{"type":"brunch","message":"hi","choices":{"what":["coffee"]},"name":"Ada","email":"ada@example.com","phone":"call me"}',
+  '{"type":"sidequest","message":"hi","choices":{"how":["video"],"remind":["1-day"]},"name":"Ada","email":"ada@example.com","phone":"7045550123"}',
+  '{"type":"sidequest","message":"hi","fields":["x"],"choices":{"how":["video"],"remind":["1-day"]},"name":"Ada","email":"ada@example.com","phone":"7045550123"}',
+  '{"type":"hug","message":"hi","signed":true}',
+  '{"type":"hug","message":"hi","signed":true,"name":"Ada","email":"not an email"}',
+  '{"type":"hug","message":"hi","signed":true,"name":"Ada","email":"a@b"}',
+  '{"type":"hug","message":"hi","signed":true,"name":"Ada","email":"\\"<script>\\"@x.com"}',
+  '{"type":"hug","message":"hi","signed":true,"name":"Ada","email":"a@b.com\\r\\nBcc: evil@x.com"}',
+  '{"type":"hug","message":"hi","signed":true,"name":"   ","email":"a@b.com"}'
+]
+
+// Addresses a signed ticket refuses (header injection, markup, lists, nothing at all)
+export const BAD_EMAILS = [
+  '',
+  'a',
+  'a@b',
+  '@b.com',
+  'a@.com',
+  'a b@c.com',
+  'a@b.c',
+  'a@b.com\r\nBcc: x@y.com',
+  'a@b.com, c@d.com',
+  'a@b.com;c@d.com',
+  '<a@b.com>',
+  '"a"@b.com',
+  'javascript:alert(1)@b.com',
+  `${'a'.repeat(250)}@b.com`
+]
+
+// Sidequest blanks (utils/tickets.mjs): each is refused, with the others filled in well
+export const BAD_SIDEQUEST_FIELDS = [
+  ['title', ''],
+  ['title', '   '],
+  ['title', ['Hike']],
+  ['date', ''],
+  ['date', '2026-02-30'],
+  ['date', '2026-13-01'],
+  ['date', '12/20/2026'],
+  ['date', '2026-12-20T10:00'],
+  ['date', '2020-01-01'],
+  ['date', '2099-01-01'],
+  ['start', '9am'],
+  ['start', '24:00'],
+  ['start', '09:60'],
+  ['end', '06:00'],
+  ['end', '06:30'],
+  ['timezone', ''],
+  ['timezone', 'Mars/Olympus_Mons'],
+  ['timezone', '__proto__'],
+  ['timezone', 'america/new_york'],
+  ['location', ''],
+  ['location', { toString: 'x' }]
+]
+
+// Callback numbers a sidequest or brunch refuses
+export const BAD_PHONES = ['123', '555-01', 'call me', '+1 (704) 555-0123 ext 9', '7045550123\r\nX-Header: y', '<script>', '1'.repeat(16), '++17045550123', '+'.padEnd(40, '1')]

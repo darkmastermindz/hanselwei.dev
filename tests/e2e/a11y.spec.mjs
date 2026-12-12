@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
 const PROJECTS = new Set(['Pixel 7', 'Galaxy Tab S9 landscape'])
-const PAGES = ['/', '/bio', '/blog', '/blog/hello-world', '/blog/tuning-actions-runner-controller-flag-ratios', '/blog/feed', '/projects', '/gear', '/gear/outdoor', '/gear/camera', '/terms', '/credits', '/StayCurious', '/no-such-page']
+const PAGES = ['/', '/bio', '/blog', '/blog/hello-world', '/blog/tuning-actions-runner-controller-flag-ratios', '/blog/feed', '/projects', '/gear', '/gear/outdoor', '/gear/camera', '/terms', '/credits', '/StayCurious', '/ticket', '/no-such-page']
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
 
 test.beforeEach(async ({ page }, testInfo) => {
@@ -163,3 +163,185 @@ for (const path of ['/', '/blog']) {
     await check(page, `${path} on Halloween`)
   })
 }
+
+// Support tickets (/ticket, netlify/functions/tickets.mjs, stood in for here): the pads, a sheet
+// being written (with its boxes, a signature and errors), and the stub left once it's sent all
+// have none. Picking a pad works from the keyboard, and the motion settles before each check.
+test.describe('Support tickets', () => {
+  test.use({ serviceWorkers: 'block' })
+
+  const standInTickets = async (page, sent, reply = { status: 200, body: { id: '0f8e2a4c-1111-4222-8333-944445555666', type: 'hug' } }) => {
+    await page.route('**/api/tickets', async route => {
+      sent.push(route.request().postDataJSON())
+      await route.fulfill({ status: reply.status, contentType: 'application/json; charset=utf-8', body: JSON.stringify(reply.body) })
+    })
+  }
+
+  test('every ticket card opens its notepad from the keyboard, Back returns, and all have none', async ({ page }) => {
+    await open(page, '/ticket')
+    await expect(page.getByRole('heading', { level: 1, name: 'Support Tickets' })).toBeVisible()
+    const cards = page.locator('button.pick-card')
+    await expect(cards).toHaveCount(8)
+    await check(page, 'the ticket cards')
+    for (let i = 0; i < 8; i++) {
+      const card = cards.nth(i)
+      const label = (await card.textContent()).trim().replace(/^\S+\s+/u, '')
+      await card.focus()
+      await page.keyboard.press('Enter')
+      await expect(page.getByRole('heading', { level: 1, name: label })).toBeFocused()
+      await expect(page).toHaveURL(/type=/)
+      await expect(page.getByRole('form')).toBeVisible()
+      await settled(page)
+      await check(page, `the ${label} notepad`)
+      await page.getByRole('button', { name: 'Back', exact: true }).click()
+      await expect(page.getByRole('heading', { level: 1, name: 'Support Tickets' })).toBeFocused()
+      await expect(page).not.toHaveURL(/type=/)
+    }
+  })
+
+  test('a sheet with errors, then signed, has none, and errors move focus to the field', async ({ page }) => {
+    await open(page, '/ticket?type=bug')
+    await expect(page.getByRole('heading', { level: 1, name: 'Report a Bug' })).toBeVisible()
+    await page.getByRole('button', { name: 'Tear off and send' }).click()
+    const message = page.getByRole('textbox', { name: 'What happened?' })
+    await expect(message).toBeFocused()
+    await expect(message).toHaveAttribute('aria-invalid', 'true')
+    await expect(message).toHaveAccessibleDescription(/Write a few words/)
+    await check(page, 'a sheet with an error')
+
+    await message.fill('The coin spins backwards')
+    await page.getByRole('radio', { name: 'Annoying' }).check()
+    await page.getByRole('checkbox', { name: 'Sign it, so I can write back' }).check()
+    await page.getByRole('textbox', { name: 'From' }).fill('Ada')
+    await page.getByRole('textbox', { name: 'Reply to (email)' }).fill('not-an-address')
+    await page.getByRole('button', { name: 'Tear off and send' }).click()
+    const email = page.getByRole('textbox', { name: 'Reply to (email)' })
+    await expect(email).toBeFocused()
+    await expect(email).toHaveAttribute('aria-invalid', 'true')
+    await settled(page)
+    await check(page, 'a signed sheet with an error')
+  })
+
+  test('a sent ticket tears off, leaves a stub with none, and focus lands on it', async ({ page }) => {
+    const sent = []
+    await standInTickets(page, sent)
+    await open(page, '/ticket?type=hug')
+    await page.getByRole('checkbox', { name: 'Just because' }).check()
+    await page.getByRole('textbox', { name: 'A few words with it' }).fill('Have a good one')
+    await page.getByRole('button', { name: 'Tear off and send' }).click()
+    const heading = page.getByRole('heading', { name: 'Ticket received' })
+    await expect(heading).toBeFocused({ timeout: 5000 })
+    expect(sent).toEqual([{ type: 'hug', choices: { for: ['just-because'], size: [] }, message: 'Have a good one', signed: false, name: '', email: '', phone: '' }])
+    await expect(page.getByText('#0F8E2A4C')).toBeVisible()
+    await settled(page)
+    await check(page, 'the stub of a sent ticket')
+
+    await page.getByRole('button', { name: 'Write another' }).click()
+    await expect(page.getByRole('textbox', { name: 'A few words with it' })).toBeFocused()
+    await expect(page.getByRole('textbox', { name: 'A few words with it' })).toHaveValue('')
+  })
+
+  test('a refused ticket says why, in an alert, and keeps the words', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await standInTickets(page, [], { status: 429, body: { error: "That's a lot of tickets for one day. Try again tomorrow!" } })
+    await open(page, '/ticket?type=compliment')
+    await page.getByRole('textbox', { name: 'Citation' }).fill('Great site')
+    await page.getByRole('button', { name: 'Tear off and send' }).click()
+    await expect(page.getByRole('alert')).toHaveText(/a lot of tickets/)
+    await expect(page.getByRole('textbox', { name: 'Citation' })).toHaveValue('Great site')
+    await check(page, 'a refused ticket')
+  })
+
+  test('an unknown pad in the address is shown as text, and none is picked', async ({ page }) => {
+    await open(page, '/ticket?type=%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E')
+    await expect(page.getByRole('status').filter({ hasText: 'ticket, so please pick one' })).toContainText('<img src=x onerror=alert(1)>')
+    await expect(page.locator('main img')).toHaveCount(0)
+    await expect(page.locator('button.pick-card')).toHaveCount(8)
+    await expect(page.getByRole('form')).toHaveCount(0)
+    await check(page, 'an unknown pad')
+  })
+
+  test('brunch or coffee: all tick boxes, and Charlotte locals get CLT forever 💚, with none', async ({ page }) => {
+    const sent = []
+    await standInTickets(page, sent, { status: 200, body: { id: 'b1', type: 'brunch' } })
+    await open(page, '/ticket?type=brunch')
+    // The pad needs a name to reply to, so there's no "Sign it" box: the details are just there
+    await expect(page.getByRole('checkbox', { name: /Sign it/ })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Tear off and send' }).click()
+    await expect(page.getByRole('radio', { name: 'Coffee', exact: true })).toBeFocused()
+    await check(page, 'the brunch pad with an error')
+
+    await page.getByRole('radio', { name: 'Coffee', exact: true }).check()
+    await page.getByRole('checkbox', { name: 'Weekend morning' }).check()
+    const local = page.getByRole('checkbox', { name: 'Charlotte local only' })
+    await local.check()
+    const note = page.getByRole('group', { name: 'Where' }).locator('.note')
+    await expect(note).toHaveText('CLT forever 💚', { useInnerText: true })
+    await expect(note.locator('abbr.term[data-term="clt"]')).toHaveText('CLT')
+    await local.uncheck()
+    await expect(note).toHaveCount(0)
+    await local.check()
+    await page.getByRole('textbox', { name: 'From' }).fill('Ada')
+    await page.getByRole('textbox', { name: 'Reply to (email)' }).fill('ada@example.com')
+    await settled(page)
+    await check(page, 'the brunch pad, ticked for Charlotte')
+
+    await page.getByRole('button', { name: 'Tear off and send' }).click()
+    await expect(page.getByRole('heading', { name: 'Ticket received' })).toBeFocused({ timeout: 5000 })
+    expect(sent[0]).toMatchObject({ type: 'brunch', choices: { what: ['coffee'], when: ['weekend-morning'], where: ['charlotte'] }, signed: true, name: 'Ada' })
+    await expect(page.locator('.sheet--stub .note')).toHaveText('CLT forever 💚', { useInnerText: true })
+    await settled(page)
+    await check(page, 'the brunch stub')
+  })
+
+  test('a sidequest asks for every calendar detail, each with its own error, and has none', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-12T15:00:00Z'))
+    const sent = []
+    await standInTickets(page, sent, { status: 200, body: { id: 'q1', type: 'sidequest' } })
+    await open(page, '/ticket?type=sidequest')
+    const send = () => page.getByRole('button', { name: 'Tear off and send' }).click()
+    const expectError = async (name, text) => {
+      await send()
+      const field = page.getByLabel(name, { exact: true })
+      await expect(field).toBeFocused()
+      await expect(field).toHaveAttribute('aria-invalid', 'true')
+      await expect(field).toHaveAccessibleDescription(text)
+    }
+    await expectError('Quest name', /Fill in the quest name/)
+    await check(page, 'a sidequest with an error')
+    await page.getByLabel('Quest name').fill('Sunrise hike')
+    await expectError('Date', /Fill in the date/)
+    await page.getByLabel('Date').fill('2026-12-20')
+    await page.getByLabel('Start time').fill('06:30')
+    await page.getByLabel('End time').fill('06:00')
+    await expectError('End time', /after the start time/)
+    await page.getByLabel('End time').fill('10:00')
+    await expectError('Time zone', /Pick a time zone/)
+    await page.getByLabel('Time zone').selectOption('America/New_York')
+    await page.getByLabel(/^Location/).fill('Crowders Mountain trailhead')
+    await send()
+    await expect(page.getByRole('radio', { name: 'In person' })).toBeFocused()
+    await page.getByRole('radio', { name: 'In person' }).check()
+    await page.getByRole('radio', { name: '1 day before' }).check()
+    await page.getByRole('checkbox', { name: 'Water' }).check()
+    await page.getByRole('textbox', { name: /Quest details/ }).fill('Up to the pinnacle for sunrise.')
+    await page.getByRole('textbox', { name: 'From' }).fill('Ada')
+    await page.getByRole('textbox', { name: 'Reply to (email)' }).fill('ada@example.com')
+    await expectError('Callback number', /Add a callback number/)
+    await page.getByLabel('Callback number').fill('+1 704 555 0123')
+    await settled(page)
+    await check(page, 'a filled-in sidequest')
+
+    await send()
+    await expect(page.getByRole('heading', { name: 'Ticket received' })).toBeFocused({ timeout: 5000 })
+    expect(sent[0]).toMatchObject({
+      type: 'sidequest',
+      fields: { title: 'Sunrise hike', date: '2026-12-20', start: '06:30', end: '10:00', timezone: 'America/New_York', location: 'Crowders Mountain trailhead' },
+      choices: { how: ['in-person'], remind: ['1-day'], bring: ['water'] },
+      phone: '+1 704 555 0123'
+    })
+    await expect(page.locator('.stub__facts')).toContainText('Eastern (New York, Charlotte)')
+    await settled(page)
+    await check(page, 'the sidequest stub')
+  })
+})
