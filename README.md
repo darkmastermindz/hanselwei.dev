@@ -23,6 +23,7 @@ These run before `npm run dev`, `npm test` and the builds. The files they write 
 - `build:projects`: the Projects settings in `config.toml` → `data/projects.generated.mjs`.
 - `build:background`: the topographic background settings in `config.toml` → `data/background.generated.mjs`.
 - `build:seasons`: the seasonal themes in `config.toml` → `data/seasons.generated.mjs`.
+- `build:tickets-nav`: the 🎫 Tickets menu link in `config.toml` `[tickets]` → `data/ticketsNav.generated.mjs`.
 - `build:credits`: the open-source credits page (`/credits`) → `data/credits.generated.json`. It credits every package in `package.json` (plus the libraries bundled with Nuxt and its Tailwind module, `INCLUDED` in `utils/credits.mjs`) at the version in `package-lock.json`, with the license, copyright line and GitHub link from `node_modules`. The page then refreshes from the `/api/credits` Netlify function, which reads the project's `package.json` and `package-lock.json` from GitHub (`main`, so merged dependency changes show up without a deploy; it falls back to the deployed copies) and each package's details from the npm registry and jsDelivr (cached by Netlify's CDN for a day). Nothing to update by hand when dependencies change.
 - `sync:contributions`: the GitHub contribution calendar for the Projects page → `data/contributions.generated.json`.
 - `sync:readme`: the GitHub profile README for the Bio page → `content/bio/github-readme.generated.md`.
