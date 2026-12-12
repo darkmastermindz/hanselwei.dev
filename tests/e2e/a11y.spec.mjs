@@ -464,4 +464,21 @@ test.describe('Support tickets', () => {
     await settled(page)
     await check(page, 'the creator content stub')
   })
+
+  test('the menu links to tickets through December 31, then hides the link', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-31T23:00:00-05:00'))
+    await open(page, '/bio')
+    const link = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Tickets' })
+    await expect(link).toBeVisible()
+    await link.click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Support Tickets' })).toBeVisible()
+    await expect(link).toHaveAttribute('aria-current', 'page')
+    await settled(page)
+    await check(page, 'the menu with the Tickets link')
+
+    await page.clock.setFixedTime(new Date('2027-01-01T00:00:00-05:00'))
+    await open(page, '/bio')
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Bio' })).toBeVisible()
+    await expect(link).toHaveCount(0)
+  })
 })

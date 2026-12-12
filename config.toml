@@ -58,6 +58,13 @@ qr = "https://hanselwei.dev"  # where the QR on the coin's tails side points (ht
 home_title = "Hansel Wei, Senior Software Engineer"  # up to 80 characters
 footer_code = "WKZBHNUJRETD"  # up to 40 characters
 
+[tickets]
+# The 🎫 Tickets link in the main menu, to the support tickets page (/ticket). `nav = false`
+# hides it right away. With `nav_until` (a date, Eastern time) it shows through the end of that
+# day and then hides itself, no redeploy needed. /ticket always works, linked or not.
+nav = true
+nav_until = 2026-12-31
+
 [seasons]
 # Seasonal themes on every page: a few themed emoji drifting over the background, and the
 # topographic lines in the theme's two colours. Picked in the visitor's browser from today's

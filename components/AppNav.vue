@@ -2,7 +2,7 @@
   <nav :class="['app-nav liquid-glass liquid-glass-scroll-edge text-neutral-content', { 'app-nav--home': route.path === '/' }]" aria-label="Main">
     <div class="app-nav__links">
       <NuxtLink
-        v-for="link in links"
+        v-for="link in shownLinks"
         :key="link.to"
         :to="link.to"
         :class="['btn btn-ghost btn-sm md:btn-md normal-case dim', link.color, { 'is-current': isCurrent(link.to) }]"
@@ -22,6 +22,9 @@
 </template>
 
 <script setup>
+import ticketsNav from '~/data/ticketsNav.generated.mjs'
+import { ticketsNavShown } from '~/utils/ticketsNav.mjs'
+
 // Highlight a section for its own pages too (e.g. Blog on /blog/feed/…),
 // which router-link-active misses because those pages aren't nested routes
 const route = useRoute()
@@ -41,6 +44,15 @@ const links = [
   { to: '/gear', label: 'Gear Lists', emoji: '🏔️', color: 'green' },
   { to: '/bio', label: 'Bio', emoji: '👋', color: 'yellow' }
 ]
+
+// Tickets (config.toml [tickets]): in the prerendered page if it's on at build time, and the
+// browser drops it once nav_until has passed
+const TICKETS = { to: '/ticket', label: 'Tickets', emoji: '🎫', color: 'pink' }
+const showTickets = ref(ticketsNavShown(ticketsNav))
+onMounted(() => {
+  showTickets.value = ticketsNavShown(ticketsNav)
+})
+const shownLinks = computed(() => (showTickets.value ? [...links, TICKETS] : links))
 </script>
 
 <style lang="scss" scoped>
@@ -243,5 +255,9 @@ const links = [
 
 .yellow {
   color: #fbbf24;
+}
+
+.pink {
+  color: #f9a8d4;
 }
 </style>

@@ -136,6 +136,22 @@ Read them with the Netlify CLI, e.g. `netlify blobs:list tickets --prefix ticket
 `netlify blobs:get tickets tickets/sidequest/<day>/<id>`, or with `store.list({ prefix })` and
 `store.getMetadata(key)` from `@netlify/blobs`. 
 
+## Menu link
+
+The main menu (`components/AppNav.vue`) has a 🎫 **Tickets** link after Bio, set in `config.toml`:
+
+```toml
+[tickets]
+nav = true             # false hides the link right away
+nav_until = 2026-12-31 # shows through the end of that day (Eastern time), then hides itself
+```
+
+`scripts/build-tickets-nav.mjs` checks it (a bad setting fails the build) and writes
+`data/ticketsNav.generated.mjs`. The prerendered menu has the link if it's on at build time, and
+the browser drops it once `nav_until` has passed, so no redeploy is needed. Leave out `nav_until`
+to keep it on. `/ticket` always works, linked or not. Tests: `tests/app/tickets-nav.test.mjs`, and
+the menu case in `tests/e2e/a11y.spec.mjs`.
+
 ## Tests
 
 - `tests/security/tickets.test.mjs`: hostile bodies (`TICKET_BODIES`), addresses (`BAD_EMAILS`),
