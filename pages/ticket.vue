@@ -210,7 +210,7 @@
             </dl>
             <p v-for="note in sent.notes" :key="note" class="note"><TermText :text="note" /></p>
             <p>
-              Thanks! I read every one.<template v-if="sent.email"> I'll write back to {{ sent.email }} when I can.</template>
+              Thanks! I read every one.<template v-if="sent.invited"> A calendar invite is on its way to {{ sent.email }}, and I'll confirm or suggest another time.</template><template v-else-if="sent.email"> I'll write back to {{ sent.email }} when I can.</template>
             </p>
             <button type="button" class="tear" @click="another">Write another</button>
           </div>
@@ -400,7 +400,8 @@ const send = async () => {
       rows: stubRows(checked.ticket),
       notes: tickedNotes(type.value, checked.ticket.choices),
       name: checked.ticket.name,
-      email: checked.ticket.email
+      email: checked.ticket.email,
+      invited: reply.invited === true
     }
     stage.value = 'sent'
     announcement.value = 'Ticket received.'

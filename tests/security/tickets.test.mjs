@@ -52,7 +52,7 @@ test('a good ticket is kept with only its known fields', async () => {
   const store = memoryStore()
   const res = await handleTickets(post(JSON.stringify({ ...GOOD, extra: 'x', name: 'ignored when unsigned', isAdmin: true })), { store, ip: '1.1.1.1', now: Date.UTC(2026, 11, 12), newId: () => 'abc' })
   assert.equal(res.status, 200)
-  assert.deepEqual(await res.json(), { id: 'abc', type: 'hug' })
+  assert.deepEqual(await res.json(), { id: 'abc', type: 'hug', emailed: false, invited: false })
   assert.deepEqual(tickets(store), ['tickets/hug/2026-12-12/abc'])
   const kept = await store.get('tickets/hug/2026-12-12/abc', { type: 'json' })
   assert.deepEqual(Object.keys(kept).sort(), ['at', 'choices', 'email', 'fields', 'id', 'message', 'name', 'phone', 'signed', 'type'])

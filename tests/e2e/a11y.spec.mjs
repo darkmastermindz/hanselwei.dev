@@ -297,7 +297,7 @@ test.describe('Support tickets', () => {
   test('a sidequest asks for every calendar detail, each with its own error, and has none', async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-12-12T15:00:00Z'))
     const sent = []
-    await standInTickets(page, sent, { status: 200, body: { id: 'q1', type: 'sidequest' } })
+    await standInTickets(page, sent, { status: 200, body: { id: 'q1', type: 'sidequest', emailed: true, invited: true } })
     await open(page, '/ticket?type=sidequest')
     const send = () => page.getByRole('button', { name: 'Tear off and send' }).click()
     const expectError = async (name, text) => {
@@ -341,6 +341,7 @@ test.describe('Support tickets', () => {
       phone: '+1 704 555 0123'
     })
     await expect(page.locator('.stub__facts')).toContainText('Eastern (New York, Charlotte)')
+    await expect(page.locator('.sheet--stub')).toContainText('A calendar invite is on its way to ada@example.com')
     await settled(page)
     await check(page, 'the sidequest stub')
   })

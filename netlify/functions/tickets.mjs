@@ -7,6 +7,11 @@
 // signed, and a sidequest's date and times) so a list can be read without opening every ticket;
 // names, addresses and words stay in the ticket itself.
 //
+// Once saved, it's emailed to the owner (TICKETS_TO), and a sidequest's calendar invite goes to the
+// owner and to the visitor (netlify/lib/ticketMail.mjs, through Resend). Invites to any one visitor
+// address are capped at INVITE_LIMIT a day, so the form can't be used to mail strangers. Mail that
+// fails doesn't lose the ticket: the reply says what was sent ({ emailed, invited }).
+//
 // Only the site's own pages can send one (Origin and Sec-Fetch-Site, as /api/kudos). Each visitor
 // can send up to DAILY_LIMIT a day: a counter keyed by an HMAC of their network and the day (so no
 // address is stored) is raised with onlyIfMatch on its ETag before the ticket is written. Nothing
@@ -15,26 +20,46 @@ import { createHmac, randomUUID } from 'node:crypto'
 import { getStore } from '@netlify/blobs'
 import { ticketMetadata, validateTicket } from '../../utils/tickets.mjs'
 import { visitorNet } from './kudos.mjs'
+import { isEvent, resendMailer, ticketEmails } from '../lib/ticketMail.mjs'
 
 const MAX_BODY = 8 * 1024
 export const DAILY_LIMIT = 10
+export const INVITE_LIMIT = 3
 const MAX_TRIES = 6
 const HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' }
 const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body), { status, headers: { ...HEADERS, ...extra } })
 
 // Raises today's count for this visitor; false once they're at the limit (or it's too busy)
-const takeOne = async (store, key) => {
+const takeOne = async (store, key, limit = DAILY_LIMIT) => {
   for (let i = 0; i < MAX_TRIES; i++) {
     const current = await store.getWithMetadata(key, { type: 'json' })
     const used = Number.isSafeInteger(current?.data) && current.data > 0 ? current.data : 0
-    if (used >= DAILY_LIMIT) return false
+    if (used >= limit) return false
     const { modified } = await store.setJSON(key, used + 1, current ? { onlyIfMatch: current.etag } : { onlyIfNew: true })
     if (modified) return true
   }
   return false
 }
 
-export const handleTickets = async (req, { store, ip = '', secret = '', now = Date.now(), origins = [], newId = randomUUID }) => {
+// Sends the ticket's emails; never throws. Returns { emailed, invited }.
+const sendMail = async ({ ticket, id, now, day, store, secret, mailer, owner }) => {
+  const result = { emailed: false, invited: false }
+  if (!mailer || !owner) return result
+  try {
+    const [toOwner, toVisitor] = ticketEmails(ticket, { id, owner, now })
+    result.emailed = await mailer(toOwner).catch(() => false)
+    if (toVisitor && isEvent(ticket)) {
+      const who = createHmac('sha256', `ticket-invites:${secret}`).update(`${ticket.email.toLowerCase()}\n${day}`).digest('hex')
+      if (await takeOne(store, `invites/${day}/${who}`, INVITE_LIMIT)) result.invited = await mailer(toVisitor).catch(() => false)
+    }
+  } catch (err) {
+    console.error('tickets: could not send mail', err?.name ?? 'error')
+  }
+  if (!result.emailed) console.error(`tickets: ticket ${id} was not emailed`)
+  return result
+}
+
+export const handleTickets = async (req, { store, ip = '', secret = '', now = Date.now(), origins = [], newId = randomUUID, mailer = null, owner = '' }) => {
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405, { allow: 'POST' })
   const allowed = new Set([new URL(req.url).origin, ...origins])
   const site = req.headers.get('sec-fetch-site')
@@ -61,7 +86,8 @@ export const handleTickets = async (req, { store, ip = '', secret = '', now = Da
     const at = new Date(now).toISOString()
     await store.setJSON(`tickets/${ticket.type}/${day}/${id}`, { ...ticket, id, at }, { metadata: ticketMetadata(ticket, { id, at }) })
     console.log(`ticket ${id} (${ticket.type})`)
-    return json({ id, type: ticket.type })
+    const { emailed, invited } = await sendMail({ ticket, id, now, day, store, secret, mailer, owner })
+    return json({ id, type: ticket.type, emailed, invited })
   } catch (err) {
     console.error('tickets: could not save', err?.name ?? 'error')
     return json({ error: "The ticket didn't go through. Try again in a minute." }, 503)
@@ -73,7 +99,11 @@ export default async (req, context) =>
     store: getStore({ name: 'tickets', consistency: 'strong' }),
     ip: context?.ip ?? '',
     secret: process.env.GITHUB_CLIENT_SECRET ?? '',
-    origins: [process.env.URL, process.env.DEPLOY_URL, process.env.DEPLOY_PRIME_URL].filter(Boolean).map(u => new URL(u).origin)
+    origins: [process.env.URL, process.env.DEPLOY_URL, process.env.DEPLOY_PRIME_URL].filter(Boolean).map(u => new URL(u).origin),
+    owner: process.env.TICKETS_TO ?? '',
+    mailer: process.env.RESEND_API_KEY
+      ? resendMailer({ apiKey: process.env.RESEND_API_KEY, from: process.env.TICKETS_FROM || 'Support Tickets <tickets@hanselwei.dev>' })
+      : null
   })
 
 export const config = { path: '/api/tickets' }

@@ -81,15 +81,47 @@ checks every pad has one, at least two tick-box groups, and text that keeps 4.5:
   words go in metadata. Nothing a visitor wrote is logged, and storage errors aren't passed back
   to the page.
 
+## Email and calendar invites (`netlify/lib/ticketMail.mjs`)
+
+Once a ticket is saved, it's emailed:
+
+- **Every ticket** goes to the owner's inbox (`TICKETS_TO`), with every blank and tick, the
+  message, and Reply-To set to the visitor when they signed it.
+- **Events** (a sidequest: it has a date, start, end and time zone) also carry a calendar invite,
+  `sidequest.ics` (`METHOD:REQUEST`), sent to **both** the owner and the visitor. The owner is the
+  organizer; both are attendees (`RSVP=TRUE`), so either can accept from their calendar. It has
+  the title, location, start and end in UTC (converted from the chosen time zone, daylight saving
+  included), the plan, meeting type, what to bring, the callback number and the chosen reminder.
+- Invites to any one visitor address are capped at `INVITE_LIMIT` (3) a day, keyed by an HMAC of
+  the address (no address stored), so the form can't be used to send mail to strangers.
+- Mail that fails, or isn't set up, never loses the ticket: the reply says `{ emailed, invited }`,
+  and the stub only says an invite is on its way when one was sent.
+
+### Setting it up
+
+Mail goes through [Resend](https://resend.com):
+
+1. Create a Resend account, add the `hanselwei.dev` domain, and add the DNS records it shows (SPF
+   and DKIM) so mail from the domain is trusted.
+2. Create an API key that can send email.
+3. In Netlify, Site configuration, Environment variables, add:
+   - `RESEND_API_KEY`: the key (mark it secret)
+   - `TICKETS_TO`: the inbox address tickets go to
+   - `TICKETS_FROM` (optional): the sender, default `Support Tickets <tickets@hanselwei.dev>`;
+     it must be on the verified domain
+4. Redeploy. Without `RESEND_API_KEY` or `TICKETS_TO`, tickets are stored but not emailed.
+
 Read them with the Netlify CLI, e.g. `netlify blobs:list tickets --prefix tickets/sidequest/` and
 `netlify blobs:get tickets tickets/sidequest/<day>/<id>`, or with `store.list({ prefix })` and
-`store.getMetadata(key)` from `@netlify/blobs`. Emailing them on is left for later (a scheduled
-function reading the store would do it).
+`store.getMetadata(key)` from `@netlify/blobs`. 
 
 ## Tests
 
 - `tests/security/tickets.test.mjs`: hostile bodies (`TICKET_BODIES`), addresses (`BAD_EMAILS`),
   phone numbers (`BAD_PHONES`) and sidequest blanks (`BAD_SIDEQUEST_FIELDS`) in
   `tests/security/payloads.mjs`; origins, the daily limit, keys and metadata, logging and error messages.
+- `tests/security/ticket-mail.test.mjs`: time zone conversion (with daylight saving), the invite's
+  lines and folding, invite and email injection, who gets what, the invite cap, mail failures, and
+  the Resend request.
 - `tests/app/tickets.test.mjs`: every pad is complete and readable.
 - `tests/e2e/a11y.spec.mjs`: "Support tickets", including the brunch pad (with the Charlotte note) and a whole sidequest.
