@@ -127,7 +127,7 @@ const oneLine = (value, max = 120) => String(value ?? '').replace(/[\u0000-\u001
 // What the ticket says, as label/value rows: the blanks, the ticks, the contact details
 export const ticketRows = ticket => {
   const type = ticketType(ticket.type)
-  const rows = []
+  const rows = ticket.theme ? [['Season', `${ticket.theme.emoji} ${ticket.theme.name}`.trim()]] : []
   for (const field of type.fields ?? []) {
     const value = ticket.fields[field.id]
     rows.push([field.label.split(' (')[0], field.input === 'select' ? (TIME_ZONES.find(z => z.id === value)?.label ?? value) : value])
@@ -170,7 +170,7 @@ export const ticketEmails = (ticket, { id, owner, now = Date.now() }) => {
   const emails = [
     {
       to: [owner],
-      subject: oneLine(`${type.emoji} ${type.pad}: ${what}`, 150),
+      subject: oneLine(`${ticket.theme?.emoji || type.emoji} ${type.pad}${ticket.theme ? ` (${ticket.theme.name})` : ''}: ${what}`, 150),
       ...(ticket.signed && { replyTo: ticket.email }),
       text: textBody(intro, rows, ticket.message, outro),
       html: htmlBody(intro, rows, ticket.message, outro),

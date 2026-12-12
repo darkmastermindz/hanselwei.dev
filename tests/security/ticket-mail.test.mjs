@@ -174,7 +174,7 @@ test(`invites to one address stop after ${INVITE_LIMIT} a day; the owner still g
   assert.ok(replies.every(r => r.emailed))
   assert.equal(sent.filter(m => m.to[0] === OWNER).length, INVITE_LIMIT + 2)
   assert.equal(sent.filter(m => m.to[0] !== OWNER).length, INVITE_LIMIT)
-  for (const key of store.blobs.keys()) assert.doesNotMatch(key, /ada|example/i, 'no address in keys')
+  for (const key of store.blobs.keys()) assert.doesNotMatch(key, /@|example\.com/i, 'no address in keys')
 })
 
 test('mail that fails, or no mail set up, still keeps the ticket', async () => {
@@ -211,4 +211,22 @@ test('with no TICKETS_TO, tickets go to the site owner from config.toml', async 
   assert.match(source, /owner: process\.env\.TICKETS_TO \|\| ownerEmails\(\)\[0\] \|\| ''/)
   assert.ok(ownerEmails().length >= 1)
   assert.ok(ownerEmails().every(e => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(e)))
+})
+
+test('a holiday card is stamped with the season it was sent in, by the server, not the page', async () => {
+  const store = memoryStore()
+  const { sent, mailer } = fakeMailer()
+  const card = { type: 'holiday', choices: { wishing: ['cozy'], signoff: ['cheers'] }, message: 'Happy holidays!', theme: 'Spooky <b>', fields: { x: 1 } }
+  const send = (at, id) => handleTickets(post(card), { store, ip: '1.1.1.1', now: at, newId: () => id, mailer, owner: OWNER })
+  assert.deepEqual(await (await send(NOW, 'c1')).json(), { id: 'c1', type: 'holiday', emailed: true, invited: false, theme: 'Holiday lights' })
+  const kept = await store.getWithMetadata('tickets/holiday/2026-12-12/c1', { type: 'json' })
+  assert.deepEqual(kept.data.theme, { name: 'Holiday lights', emoji: '🎄' })
+  assert.equal(kept.metadata.theme, 'Holiday lights')
+  assert.match(sent[0].subject, /^🎄 Holiday Card \(Holiday lights\): Happy holidays!$/)
+  assert.match(sent[0].text, /Season: 🎄 Holiday lights/)
+  // A week later the theme has moved on; other tickets get no theme
+  assert.equal((await (await send(Date.UTC(2026, 11, 19, 15), 'c2')).json()).theme, 'Holidays')
+  const hug = await handleTickets(post({ type: 'hug', choices: { for: ['big-win'] }, message: '' }), { store, ip: '1.1.1.1', now: NOW, newId: () => 'h1' })
+  assert.equal((await hug.json()).theme, undefined)
+  assert.equal((await store.get('tickets/hug/2026-12-12/h1', { type: 'json' })).theme, undefined)
 })

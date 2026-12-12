@@ -274,6 +274,43 @@ export const TICKET_TYPES = [
     message: { label: 'Your question', placeholder: 'What is the one thing you wish you had learned sooner?', required: true }
   },
   {
+    id: 'holiday',
+    label: 'Send a Holiday Card',
+    emoji: '💌',
+    pad: 'Holiday Card',
+    tagline: "Season's greetings, from wherever you are.",
+    paper: 'snow',
+    // The card and the sheet take on the site's seasonal theme of the day (config.toml [seasons]);
+    // the function notes which theme it was sent under
+    seasonal: true,
+    choices: [
+      {
+        id: 'wishing',
+        kind: 'checkbox',
+        legend: 'Wishing you',
+        options: [
+          { id: 'cozy', label: 'Warm and cozy nights' },
+          { id: 'food', label: 'Rest and good food' },
+          { id: 'year', label: 'A great year ahead' },
+          { id: 'travels', label: 'Safe travels home' }
+        ]
+      },
+      {
+        id: 'signoff',
+        kind: 'radio',
+        legend: 'Signed with',
+        options: [
+          { id: 'love', label: 'Love' },
+          { id: 'cheers', label: 'Cheers' },
+          { id: 'warmly', label: 'Warmly' },
+          { id: 'everything', label: 'Happy everything' }
+        ]
+      }
+    ],
+    contact: NO_CONTACT,
+    message: { label: 'Write inside the card', placeholder: 'Thinking of you this season…', required: false }
+  },
+  {
     id: 'brunch',
     label: 'Grab Brunch or Coffee',
     emoji: '☕',
@@ -508,6 +545,7 @@ export const ticketMetadata = (ticket, { id, at }) => {
     ticks: Object.entries(ticket.choices).flatMap(([group, ids]) => ids.map(o => `${group}:${o}`)),
     words: ticket.message.length
   }
+  if (ticket.theme) metadata.theme = ticket.theme.name
   if (ticket.fields.date) Object.assign(metadata, { date: ticket.fields.date, start: ticket.fields.start, end: ticket.fields.end, timezone: ticket.fields.timezone })
   return metadata
 }

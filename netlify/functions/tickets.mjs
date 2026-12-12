@@ -18,10 +18,13 @@
 // a visitor wrote is logged.
 import { createHmac, randomUUID } from 'node:crypto'
 import { getStore } from '@netlify/blobs'
-import { ticketMetadata, validateTicket } from '../../utils/tickets.mjs'
+import { ticketMetadata, ticketType, validateTicket } from '../../utils/tickets.mjs'
 import { visitorNet } from './kudos.mjs'
 import { isEvent, resendMailer, ticketEmails } from '../lib/ticketMail.mjs'
 import { ownerEmails } from '../lib/owners.mjs'
+import seasons from '../../data/seasons.generated.mjs'
+import { themeFor } from '../../utils/seasons.mjs'
+import { dayIn } from '../../utils/coinBubble.mjs'
 
 const MAX_BODY = 8 * 1024
 export const DAILY_LIMIT = 10
@@ -74,8 +77,11 @@ export const handleTickets = async (req, { store, ip = '', secret = '', now = Da
   } catch {
     return json({ error: 'Bad request' }, 400)
   }
-  const { ticket, error, field } = validateTicket(body, { now })
-  if (!ticket) return json({ error, field }, 400)
+  const { ticket: checked, error, field } = validateTicket(body, { now })
+  if (!checked) return json({ error, field }, 400)
+  // A holiday card notes the site's seasonal theme it was sent under (Eastern time, as the site)
+  const season = ticketType(checked.type).seasonal ? themeFor(seasons, dayIn(new Date(now))) : null
+  const ticket = season ? { ...checked, theme: { name: season.name, emoji: season.emoji[0] ?? '' } } : checked
 
   const day = new Date(now).toISOString().slice(0, 10)
   const visitor = createHmac('sha256', `tickets:${secret}`).update(`${visitorNet(ip)}\n${day}`).digest('hex')
@@ -88,7 +94,7 @@ export const handleTickets = async (req, { store, ip = '', secret = '', now = Da
     await store.setJSON(`tickets/${ticket.type}/${day}/${id}`, { ...ticket, id, at }, { metadata: ticketMetadata(ticket, { id, at }) })
     console.log(`ticket ${id} (${ticket.type})`)
     const { emailed, invited } = await sendMail({ ticket, id, now, day, store, secret, mailer, owner })
-    return json({ id, type: ticket.type, emailed, invited })
+    return json({ id, type: ticket.type, emailed, invited, ...(ticket.theme && { theme: ticket.theme.name }) })
   } catch (err) {
     console.error('tickets: could not save', err?.name ?? 'error')
     return json({ error: "The ticket didn't go through. Try again in a minute." }, 503)

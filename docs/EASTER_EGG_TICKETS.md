@@ -18,6 +18,7 @@ pad added there shows up and is accepted in one place.
 | 🐛 Report a Bug | Bug Sighting Report | How bad is it? · Spotted on · Using a | required | optional |
 | ✨ Request Feature | Wish List | It's about · How soon? | or a tick | optional |
 | ⭐ Give Compliment | Certificate of Awesome | Awarded for · Level | or a tick | optional |
+| 💌 Send a Holiday Card | Holiday Card | Wishing you · Signed with | or a tick | optional |
 | 🎤 Ask Me Anything | Ask Me Anything | It's about · Answer it (required: by email, on the Curiosity Feed, or either) | required | optional; required for an answer by email |
 | ☕ Grab Brunch or Coffee | Brunch & Coffee Pass | Make it (required) · Good times for me · Where | or a tick | name + email, phone optional |
 | 🗺️ Propose a Sidequest | Sidequest Proposal | Meeting (required) · Remind us (required) · Bring | required | name + email + callback number |
@@ -25,6 +26,12 @@ pad added there shows up and is accepted in one place.
 - **Charlotte locals**: ticking "Charlotte local only" on the brunch pad shows **CLT forever 💚**
   under it (and on the stub). An option's `note` is shown while it's ticked, announced politely,
   and its terms are marked from the glossary (`clt` in `data/glossary.js`).
+- **Holiday card** (`seasonal: true`): wears the site's seasonal theme of the day (config.toml
+  `[seasons]`, Eastern time, the same one that drifts emoji over every page): the card takes the
+  theme's two colours and first emoji and shows its name, and the sheet gets a twinkling garland
+  of the theme's emoji and its theme-coloured binding. The function stamps the theme it was sent
+  under (`theme: { name, emoji }`, worked out on the server, never taken from the page) into the
+  ticket, its metadata (`theme`) and the email's subject.
 - **Ask Me Anything**: the question is required, and so is how to answer it. Choosing "Just to me,
   by email" (an option with `needsContact`) ticks "Sign it" for the visitor; sending it unsigned
   is refused with an error on that box.

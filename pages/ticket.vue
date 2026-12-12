@@ -16,12 +16,14 @@
             :key="t.id"
             type="button"
             class="pick-card group relative overflow-hidden rounded-xl p-6 transition-all duration-300 hover:scale-105 active:scale-95"
-            :class="`bg-gradient-to-br ${GRADIENTS[t.id]} shadow-lg hover:shadow-2xl`"
+            :class="[t.seasonal && seasonStyle ? '' : `bg-gradient-to-br ${GRADIENTS[t.id]}`, 'shadow-lg hover:shadow-2xl']"
+            :style="t.seasonal ? seasonStyle : undefined"
             @click="pick(t.id)"
           >
             <span class="relative z-10 block">
-              <span class="block text-5xl mb-3" aria-hidden="true">{{ t.emoji }}</span>
+              <span class="block text-5xl mb-3" aria-hidden="true">{{ emojiFor(t) }}</span>
               <span class="pick-card__label block text-white font-bold text-lg">{{ t.label }}</span>
+              <span v-if="t.seasonal && season" class="pick-card__label block text-white text-sm mt-1">{{ season.name }}</span>
             </span>
             <span class="absolute inset-0 opacity-0 group-hover:opacity-20 bg-white transition-opacity duration-300" aria-hidden="true"></span>
           </button>
@@ -36,14 +38,14 @@
       <!-- The notepad for the picked ticket -->
       <div v-else class="animate-fadeIn">
         <div class="text-center mb-8">
-          <div class="text-6xl mb-4" aria-hidden="true">{{ type.emoji }}</div>
+          <div class="text-6xl mb-4" aria-hidden="true">{{ emojiFor(type) }}</div>
           <h1 ref="padHeading" tabindex="-1" class="text-3xl font-bold text-white mb-2">{{ type.label }}</h1>
           <p class="text-slate-300">Share what's on your mind</p>
         </div>
 
         <section class="desk" aria-label="Notepad">
           <div class="pad" :class="`paper-${type.paper}`">
-            <div class="pad__binding" aria-hidden="true"></div>
+            <div class="pad__binding" aria-hidden="true" :style="type.seasonal ? seasonStyle : undefined"></div>
 
             <Transition name="flip" mode="out-in" @after-enter="entered">
           <!-- The sheet being written -->
@@ -56,9 +58,13 @@
             novalidate
             @submit.prevent="send"
           >
+            <p v-if="type.seasonal && season" class="garland" aria-hidden="true">
+              <span v-for="(e, i) in garland" :key="i" :style="{ animationDelay: `${(i % 5) * 0.4}s` }">{{ e }}</span>
+            </p>
             <header class="sheet__head">
-              <h2 id="sheet-title"><span aria-hidden="true">{{ type.emoji }}</span> {{ type.pad }}</h2>
+              <h2 id="sheet-title"><span aria-hidden="true">{{ emojiFor(type) }}</span> {{ type.pad }}</h2>
               <p class="sheet__tagline">{{ type.tagline }}</p>
+              <p v-if="type.seasonal && season" class="sheet__tagline">This season: {{ season.name }}</p>
             </header>
 
             <!-- Blanks to fill in (a sidequest's calendar details) -->
@@ -281,8 +287,17 @@ const GRADIENTS = {
   compliment: 'from-indigo-400 to-purple-400',
   ask: 'from-sky-400 to-indigo-500',
   brunch: 'from-amber-500 to-orange-600',
-  sidequest: 'from-emerald-400 to-teal-500'
+  sidequest: 'from-emerald-400 to-teal-500',
+  holiday: 'from-red-500 to-green-600' // until today's theme is known (it's picked in the browser)
 }
+
+// Today's seasonal theme (config.toml [seasons]): the holiday card wears its colours and emoji
+const season = useSeason()
+const seasonStyle = computed(() =>
+  season.value?.colors?.length === 2 ? { backgroundImage: `linear-gradient(to bottom right, ${season.value.colors[0]}, ${season.value.colors[1]})` } : null
+)
+const emojiFor = t => (t?.seasonal && season.value?.emoji?.[0]) || t?.emoji
+const garland = computed(() => Array.from({ length: 12 }, (_, i) => season.value?.emoji?.[i % season.value.emoji.length] ?? ''))
 
 const type = computed(() => ticketType(typeId.value))
 const isSigned = computed(() => Boolean(type.value?.contact.required) || signed.value)
@@ -409,7 +424,7 @@ const send = async () => {
     await tearing
     sent.value = {
       number: String(reply.id ?? '').replace(/[^a-z0-9]/gi, '').slice(0, 8).toUpperCase() || '1',
-      rows: stubRows(checked.ticket),
+      rows: [...(reply.theme && typeof reply.theme === 'string' ? [{ label: 'Season', value: reply.theme.slice(0, 40) }] : []), ...stubRows(checked.ticket)],
       notes: tickedNotes(type.value, checked.ticket.choices),
       name: checked.ticket.name,
       email: checked.ticket.email,
@@ -484,6 +499,7 @@ h1[tabindex='-1']:focus {
 .paper-peach { --paper: #ffedd5; --accent: #9a3412; }
 .paper-lilac { --paper: #ede9fe; --accent: #5b21b6; }
 .paper-sky { --paper: #e0f2fe; --accent: #075985; }
+.paper-snow { --paper: #f8fafc; --accent: #166534; }
 .paper-ice { --paper: #ecfeff; --accent: #155e75; }
 .paper-latte { --paper: #f5ebe0; --accent: #7c2d12; }
 .paper-moss { --paper: #ecfccb; --accent: #3f6212; }
@@ -594,6 +610,24 @@ h1[tabindex='-1']:focus {
 
 .field {
   margin-bottom: 1rem;
+}
+
+/* A holiday card's garland of the season's emoji, twinkling */
+.garland {
+  display: flex;
+  justify-content: space-between;
+  margin: -0.75rem 0 0.75rem;
+  font-size: 1.25rem;
+  overflow: hidden;
+}
+
+.garland span {
+  animation: twinkle 2s ease-in-out infinite alternate;
+}
+
+@keyframes twinkle {
+  from { opacity: 0.55; transform: translateY(0) scale(0.92); }
+  to { opacity: 1; transform: translateY(2px) scale(1.05); }
 }
 
 /* Blanks to fill in, two to a row where there's room; text blanks take the whole row */
@@ -821,6 +855,7 @@ h1[tabindex='-1']:focus {
   }
 
   .animate-fadeIn,
+  .garland span,
   .sheet--tearing,
   .stamp,
   .note,
