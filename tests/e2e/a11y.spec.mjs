@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
 const PROJECTS = new Set(['Pixel 7', 'Galaxy Tab S9 landscape'])
-const PAGES = ['/', '/bio', '/blog', '/blog/hello-world', '/blog/tuning-actions-runner-controller-flag-ratios', '/blog/feed', '/projects', '/gear', '/gear/outdoor', '/gear/camera', '/terms', '/credits', '/StayCurious', '/no-such-page']
+const PAGES = ['/', '/bio', '/blog', '/blog/hello-world', '/blog/tuning-actions-runner-controller-flag-ratios', '/blog/feed', '/projects', '/gear', '/gear/outdoor', '/gear/camera', '/terms', '/credits', '/StayCurious', '/ticket', '/no-such-page']
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
 
 test.beforeEach(async ({ page }, testInfo) => {
@@ -163,3 +163,96 @@ for (const path of ['/', '/blog']) {
     await check(page, `${path} on Halloween`)
   })
 }
+
+// Support tickets (/ticket, netlify/functions/tickets.mjs, stood in for here): the pads, a sheet
+// being written (with its boxes, a signature and errors), and the stub left once it's sent all
+// have none. Picking a pad works from the keyboard, and the motion settles before each check.
+test.describe('Support tickets', () => {
+  test.use({ serviceWorkers: 'block' })
+
+  const standInTickets = async (page, sent, reply = { status: 200, body: { id: '0f8e2a4c-1111-4222-8333-944445555666', type: 'hug' } }) => {
+    await page.route('**/api/tickets', async route => {
+      sent.push(route.request().postDataJSON())
+      await route.fulfill({ status: reply.status, contentType: 'application/json; charset=utf-8', body: JSON.stringify(reply.body) })
+    })
+  }
+
+  test('every pad, picked from the keyboard, has none', async ({ page }) => {
+    await open(page, '/ticket')
+    await expect(page.getByText('Pick a notepad above to start writing.')).toBeVisible()
+    const first = page.getByRole('radio').first()
+    await first.focus()
+    await page.keyboard.press('Space')
+    const count = await page.getByRole('radio').count()
+    for (let i = 0; i < count; i++) {
+      if (i) await page.keyboard.press('ArrowRight')
+      const radio = page.getByRole('radio').nth(i)
+      await expect(radio).toBeChecked()
+      await expect(page).toHaveURL(new RegExp(`type=${await radio.getAttribute('value')}`))
+      await settled(page)
+      await expect(page.getByRole('form')).toBeVisible()
+      await check(page, `the ${await radio.getAttribute('value')} pad`)
+    }
+  })
+
+  test('a sheet with errors, then signed, has none, and errors move focus to the field', async ({ page }) => {
+    await open(page, '/ticket?type=bug')
+    await expect(page.getByRole('radio', { name: /Report a bug/ })).toBeChecked()
+    await page.getByRole('button', { name: 'Tear off and send' }).click()
+    const message = page.getByRole('textbox', { name: 'What happened?' })
+    await expect(message).toBeFocused()
+    await expect(message).toHaveAttribute('aria-invalid', 'true')
+    await expect(message).toHaveAccessibleDescription(/Write a few words/)
+    await check(page, 'a sheet with an error')
+
+    await message.fill('The coin spins backwards')
+    await page.getByRole('radio', { name: 'Annoying' }).check()
+    await page.getByRole('checkbox', { name: 'Sign it, so I can write back' }).check()
+    await page.getByRole('textbox', { name: 'From' }).fill('Ada')
+    await page.getByRole('textbox', { name: 'Reply to (email)' }).fill('not-an-address')
+    await page.getByRole('button', { name: 'Tear off and send' }).click()
+    const email = page.getByRole('textbox', { name: 'Reply to (email)' })
+    await expect(email).toBeFocused()
+    await expect(email).toHaveAttribute('aria-invalid', 'true')
+    await settled(page)
+    await check(page, 'a signed sheet with an error')
+  })
+
+  test('a sent ticket tears off, leaves a stub with none, and focus lands on it', async ({ page }) => {
+    const sent = []
+    await standInTickets(page, sent)
+    await open(page, '/ticket?type=hug')
+    await page.getByRole('checkbox', { name: 'Just because' }).check()
+    await page.getByRole('textbox', { name: 'A few words with it' }).fill('Have a good one')
+    await page.getByRole('button', { name: 'Tear off and send' }).click()
+    const heading = page.getByRole('heading', { name: 'Ticket received' })
+    await expect(heading).toBeFocused({ timeout: 5000 })
+    expect(sent).toEqual([{ type: 'hug', options: ['just-because'], message: 'Have a good one', signed: false, name: '', email: '' }])
+    await expect(page.getByText('#0F8E2A4C')).toBeVisible()
+    await settled(page)
+    await check(page, 'the stub of a sent ticket')
+
+    await page.getByRole('button', { name: 'Write another' }).click()
+    await expect(page.getByRole('textbox', { name: 'A few words with it' })).toBeFocused()
+    await expect(page.getByRole('textbox', { name: 'A few words with it' })).toHaveValue('')
+  })
+
+  test('a refused ticket says why, in an alert, and keeps the words', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await standInTickets(page, [], { status: 429, body: { error: "That's a lot of tickets for one day. Try again tomorrow!" } })
+    await open(page, '/ticket?type=compliment')
+    await page.getByRole('textbox', { name: 'Citation' }).fill('Great site')
+    await page.getByRole('button', { name: 'Tear off and send' }).click()
+    await expect(page.getByRole('alert')).toHaveText(/a lot of tickets/)
+    await expect(page.getByRole('textbox', { name: 'Citation' })).toHaveValue('Great site')
+    await check(page, 'a refused ticket')
+  })
+
+  test('an unknown pad in the address is shown as text, and none is picked', async ({ page }) => {
+    await open(page, '/ticket?type=%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E')
+    await expect(page.getByRole('status').filter({ hasText: 'pad, so pick one' })).toContainText('<img src=x onerror=alert(1)>')
+    await expect(page.locator('main img')).toHaveCount(0)
+    for (const radio of await page.getByRole('radio').all()) await expect(radio).not.toBeChecked()
+    await check(page, 'an unknown pad')
+  })
+})

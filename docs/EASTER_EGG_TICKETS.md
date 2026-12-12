@@ -1,141 +1,71 @@
-# Easter Egg: Support Ticket System
+# Easter egg: support tickets
 
-A fun, interactive support ticket system inspired by Knock Knock notepads (like "Awesome Citation" and "Random Note of Kindness"). Hidden at `/ticket`, it allows visitors to send hugs, notes, thank yous, bug reports, feature requests, and compliments.
+A hidden page at `/ticket` where visitors tear a ticket off a notepad, in the spirit of novelty
+desk notepads and "friend ticket" cards. It isn't linked from the nav and isn't indexed (`noindex`).
 
-## Features
+## The notepads
 
-### Ticket Types
-- 🤗 **Hug** - Send someone a virtual hug
-- 📝 **Note** - Leave a note or message
-- 🙏 **Thank You** - Say thanks
-- 🐛 **Bug Report** - Report a bug
-- ✨ **Feature Request** - Suggest a feature
-- ⭐ **Compliment** - Give a compliment
+Each pad is a little printed form: a title and tagline, a tick-box section, ruled lines to write on,
+and a perforated edge. The pads live in `utils/tickets.mjs` (`TICKET_TYPES`); the page and the
+function both read them, so a pad added there shows up and is accepted in one place.
 
-### Submission Options
-- **Anonymous Mode** (default): Send without providing contact info
-- **With Callback Info**: Provide name and email to allow replies
+| Pad | Title | Boxes |
+| --- | --- | --- |
+| 🤗 Send a hug | Hug Voucher | This hug is for (tick any) |
+| 📝 Leave a note | While You Were Out | They… (tick any) |
+| 🙏 Say thank you | Official Thank-You Slip | Thanks for (tick any) |
+| 🐛 Report a bug | Bug Sighting Report | How bad is it? (pick one) |
+| ✨ Request a feature | Wish List | How soon? (pick one) |
+| ⭐ Give a compliment | Certificate of Awesome | Awarded for (tick any) |
 
-### URL Parameters
-Tickets can be accessed with a specific type pre-selected:
-```
-/ticket?type=hug
-/ticket?type=thank-you
-/ticket?type=feature
-```
+To add a pad: add an entry to `TICKET_TYPES` (`id`, `label`, `emoji`, `pad`, `tagline`, `paper`,
+`choice` with `kind: 'checkbox' | 'radio'`, and `message`). `paper` names a `.paper-<name>` rule in
+`pages/ticket.vue` (a pastel `--paper` and a dark `--accent`); `tests/app/tickets.test.mjs` checks
+every pad has one and that its text keeps 4.5:1 contrast.
 
-If an invalid type is provided, the user is shown the type selection screen.
+## How it works
 
-### Random Mode
-Access `/ticket` without a type parameter to see the type selection screen and choose randomly.
+- **Choosing a pad**: the pads are a radio group ("Pick a notepad"), so arrow keys move between
+  them. Picking one flips the sheet over the binding and sets `?type=<id>` in the address;
+  `/ticket?type=hug` opens that pad. An unknown `type` is shown back as plain text and nothing is
+  picked. Switching pads keeps what was written, and clears the boxes (each pad has its own).
+- **Writing**: tick boxes, write on the lines, and optionally "Sign it, so I can write back"
+  (then a name and an email address are needed).
+- **Sending**: "Tear off and send" checks the sheet with the same `validateTicket` the function
+  uses; an error goes next to its field and moves focus there. The sheet tugs at the perforation and
+  flies off, then a stub with a rubber stamp flips in with the ticket number, and focus moves to it.
+- **Motion**: every animation is off under `prefers-reduced-motion: reduce`.
 
-## Technical Details
+## Accessibility
 
-### Frontend (`pages/ticket.vue`)
-- Vue 3 Composition API component
-- DaisyUI & Tailwind CSS for styling
-- Smooth fade-in animations
-- Form validation before submission
-- Three-step flow: Type Selection → Form → Confirmation
+- Native radios and checkboxes inside `<fieldset>`/`<legend>`; every field has a `<label>`.
+- Errors: `aria-invalid` and `aria-describedby` on the field, focus moves to it; errors from the
+  server that aren't about one field are a `role="alert"`.
+- A `role="status"` line says which pad is open, that the sheet is being torn off, and when it's received.
+- Emoji are `aria-hidden`; the picked pad shows a tick and an outline, not just colour.
+- `tests/e2e/a11y.spec.mjs` runs axe (WCAG 2.1 A and AA) on the page, on every pad (picked from the
+  keyboard), on a sheet with errors, a signed sheet, a refused ticket and the sent stub.
 
-### Backend (`netlify/functions/tickets.mjs`)
-- Netlify Function handling POST requests
-- Origin and referrer validation for CSRF protection
-- Input sanitization (XSS prevention)
-- Max input size enforcement (10KB per field, 50KB total)
-- Stores tickets in Netlify Blobs under "tickets" store
-- Logs ticket submissions for email processing via webhook or scheduled function
+## The function (`netlify/functions/tickets.mjs`)
 
-### Security Features
-- ✅ Origin validation (same-origin only)
-- ✅ Sanitized inputs (XSS prevention via truncation)
-- ✅ Input size limits
-- ✅ Invalid JSON rejection
-- ✅ Prototype pollution prevention
-- ✅ Email validation for non-anonymous tickets
+`POST /api/tickets { type, options, message, signed, name?, email? }` → `{ id, type }`
 
-## Email Integration
+- Only from the site's own pages (`Origin` and `Sec-Fetch-Site`, like `/api/kudos`); bodies over 8 KB are refused.
+- `validateTicket` keeps only known fields: a real pad, only that pad's boxes (one for a pick-one
+  pad), a message of up to 2000 characters with control and zero-width characters removed, and,
+  only when `signed === true`, a name and a plain email address (no header-injection tricks).
+- Up to 10 tickets a day per visitor: a counter keyed by an HMAC of their network and the day (no
+  address stored), raised with an ETag check so tickets sent at once are all counted.
+- Tickets are saved to the `tickets` Netlify Blobs store as `tickets/<day>/<id>`. Nothing a visitor
+  wrote is logged, and storage errors aren't passed back to the page.
 
-Tickets are stored in Netlify Blobs and logged to the console. To send emails:
+Read them with the Netlify CLI, e.g. `netlify blobs:list tickets --prefix tickets/` and
+`netlify blobs:get tickets tickets/<day>/<id>`. Emailing them on is left for later (a scheduled
+function reading the store would do it).
 
-### Option 1: Webhook (Recommended)
-Set up a webhook to process tickets when they're stored:
-1. Add a Netlify Edge Function or external service to listen for ticket storage
-2. Query the Blobs store for new tickets
-3. Send emails using your email service (SendGrid, Postmark, etc.)
+## Tests
 
-### Option 2: Scheduled Function
-Create a Netlify scheduled function (e.g., every hour) to:
-1. Query all unprocessed tickets in Blobs
-2. Send emails via your email service
-3. Mark tickets as processed
-
-### Example Email Integration
-The tickets object contains:
-```javascript
-{
-  type: "hug" | "note" | "thank-you" | "bug" | "feature" | "compliment",
-  message: string,
-  isAnonymous: boolean,
-  name: string | null,
-  email: string | null,
-  timestamp: ISO-8601 string
-}
-```
-
-## Usage
-
-### For Visitors
-1. Navigate to `/ticket`
-2. Choose a ticket type or visit `/ticket?type=<type>`
-3. Fill out the form (name and email optional for non-anonymous)
-4. Submit and receive confirmation
-
-### For Site Owner
-1. Tickets are stored in Netlify Blobs under the "tickets" store
-2. Set up email processing via webhook or scheduled function
-3. Reply to non-anonymous submissions at their provided email address
-
-## Customization
-
-### Adding New Ticket Types
-Edit `pages/ticket.vue` and `netlify/functions/tickets.mjs`:
-
-1. Add to `ticketTypes` array in `pages/ticket.vue`:
-```javascript
-{ id: 'new-type', label: 'New Type', emoji: '📌', color: 'from-green-400 to-teal-400' }
-```
-
-2. Add to `TICKET_TYPES` object in `netlify/functions/tickets.mjs`:
-```javascript
-'new-type': { label: 'New Type', emoji: '📌' }
-```
-
-### Styling
-- Colors use Tailwind CSS gradient syntax (e.g., `from-pink-400 to-rose-400`)
-- DaisyUI components are used for form elements
-- Animations are defined in the component's `<style>` block
-
-## Testing
-
-Security tests ensure inputs are properly sanitized. Run:
-```bash
-npm test
-```
-
-The tickets endpoint is tested for:
-- Origin validation
-- Method validation
-- Input validation
-- Size limits
-- Payload handling
-
-## Future Enhancements
-
-- [ ] Add rate limiting per IP
-- [ ] Add CAPTCHA for spam prevention
-- [ ] Support file attachments
-- [ ] Add ticket categories/tags
-- [ ] Create admin dashboard for viewing tickets
-- [ ] Add automatic email notifications
-- [ ] Support multiple languages
+- `tests/security/tickets.test.mjs`: hostile bodies (`TICKET_BODIES`) and addresses (`BAD_EMAILS`)
+  in `tests/security/payloads.mjs`, origins, the daily limit, logging and error messages.
+- `tests/app/tickets.test.mjs`: every pad is complete and readable.
+- `tests/e2e/a11y.spec.mjs`: "Support tickets".

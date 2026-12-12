@@ -299,3 +299,58 @@ export const BAD_SEARCH_ENGINE_IDS = [
 
 // config.toml [about_card] first: only "text" or "json" (utils/aboutCard.js aboutCardConfig)
 export const BAD_ABOUT_FIRST = ['JSON', 'Text', ' json', 'yaml', '', '__proto__', 'constructor', 'toString', '<script>alert(1)</script>', 1, 0, true, false, ['json'], { json: true }]
+
+// POST /api/tickets bodies (netlify/functions/tickets.mjs, utils/tickets.mjs): none of these is a ticket
+export const TICKET_BODIES = [
+  '',
+  'null',
+  '[]',
+  '"hug"',
+  '{id:"hug"}',
+  '{"type":null,"message":"hi"}',
+  '{"type":1,"message":"hi"}',
+  '{"type":["hug"],"message":"hi"}',
+  '{"type":"__proto__","message":"hi"}',
+  '{"type":"constructor","message":"hi"}',
+  '{"type":"toString","message":"hi"}',
+  '{"__proto__":{"type":"hug"},"message":"hi"}',
+  '{"type":"HUG","message":"hi"}',
+  '{"type":"hug ","message":"hi"}',
+  '{"type":"../limits","message":"hi"}',
+  '{"type":"hug"}',
+  '{"type":"hug","message":""}',
+  '{"type":"hug","message":"   \\n\\t "}',
+  '{"type":"hug","message":"\\u200b\\u0000\\u202e"}',
+  '{"type":"hug","message":["hi"]}',
+  '{"type":"hug","message":{"toString":"hi"}}',
+  '{"type":"hug","message":"hi","options":"rough-day"}',
+  '{"type":"hug","message":"hi","options":{"0":"rough-day"}}',
+  '{"type":"hug","message":"hi","options":["__proto__"]}',
+  '{"type":"hug","message":"hi","options":["cosmetic"]}',
+  '{"type":"hug","message":"hi","options":[{"id":"rough-day"}]}',
+  '{"type":"bug","message":"hi","options":["cosmetic","on-fire"]}',
+  '{"type":"hug","message":"hi","signed":true}',
+  '{"type":"hug","message":"hi","signed":true,"name":"Ada","email":"not an email"}',
+  '{"type":"hug","message":"hi","signed":true,"name":"Ada","email":"a@b"}',
+  '{"type":"hug","message":"hi","signed":true,"name":"Ada","email":"\\"<script>\\"@x.com"}',
+  '{"type":"hug","message":"hi","signed":true,"name":"Ada","email":"a@b.com\\r\\nBcc: evil@x.com"}',
+  '{"type":"hug","message":"hi","signed":true,"name":"   ","email":"a@b.com"}'
+]
+
+// Addresses a signed ticket refuses (header injection, markup, lists, nothing at all)
+export const BAD_EMAILS = [
+  '',
+  'a',
+  'a@b',
+  '@b.com',
+  'a@.com',
+  'a b@c.com',
+  'a@b.c',
+  'a@b.com\r\nBcc: x@y.com',
+  'a@b.com, c@d.com',
+  'a@b.com;c@d.com',
+  '<a@b.com>',
+  '"a"@b.com',
+  'javascript:alert(1)@b.com',
+  `${'a'.repeat(250)}@b.com`
+]

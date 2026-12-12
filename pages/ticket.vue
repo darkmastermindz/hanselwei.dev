@@ -1,276 +1,716 @@
-<script setup>
-import { ref, computed, onMounted } from 'vue'
+<template>
+  <main class="page ticket-page">
+    <NuxtLink to="/" class="back">← Home</NuxtLink>
+    <h1>Support tickets</h1>
+    <p class="intro">
+      Pick a notepad, fill in a sheet, and tear it off. It lands on my desk, signed or not.
+    </p>
 
-const ticketTypes = [
-  { id: 'hug', label: 'Send a Hug', emoji: '🤗', color: 'from-pink-400 to-rose-400' },
-  { id: 'note', label: 'Leave a Note', emoji: '📝', color: 'from-blue-400 to-cyan-400' },
-  { id: 'thank-you', label: 'Say Thank You', emoji: '🙏', color: 'from-yellow-400 to-orange-400' },
-  { id: 'bug', label: 'Report a Bug', emoji: '🐛', color: 'from-red-400 to-pink-400' },
-  { id: 'feature', label: 'Request Feature', emoji: '✨', color: 'from-purple-400 to-pink-400' },
-  { id: 'compliment', label: 'Give Compliment', emoji: '⭐', color: 'from-indigo-400 to-purple-400' },
-]
+    <fieldset class="pads">
+      <legend>Pick a notepad</legend>
+      <div class="pads__grid">
+        <label v-for="type in TICKET_TYPES" :key="type.id" class="mini" :class="[`paper-${type.paper}`, { 'mini--picked': type.id === typeId }]">
+          <input v-model="typeId" class="sr-only" type="radio" name="ticket-type" :value="type.id" :disabled="stage === 'tearing'" />
+          <span class="mini__emoji" aria-hidden="true">{{ type.emoji }}</span>
+          <span class="mini__label">{{ type.label }}</span>
+          <span class="mini__pad">{{ type.pad }}</span>
+          <span v-if="type.id === typeId" class="mini__tick" aria-hidden="true">✓</span>
+        </label>
+      </div>
+    </fieldset>
+    <p v-if="unknownType" class="hint" role="status">There's no “{{ unknownType }}” pad, so pick one of these.</p>
+
+    <section class="desk" aria-label="Notepad">
+      <div class="pad" :class="type ? `paper-${type.paper}` : 'paper-blank'">
+        <div class="pad__binding" aria-hidden="true"></div>
+
+        <Transition name="flip" mode="out-in" @after-enter="entered">
+          <!-- A blank sheet until a pad is picked -->
+          <div v-if="!type" key="blank" class="sheet sheet--blank">
+            <p>Pick a notepad above to start writing.</p>
+          </div>
+
+          <!-- The sheet being written -->
+          <form
+            v-else-if="stage !== 'sent'"
+            :key="type.id"
+            class="sheet"
+            :class="{ 'sheet--tearing': stage === 'tearing' }"
+            aria-labelledby="sheet-title"
+            novalidate
+            @submit.prevent="send"
+          >
+            <header class="sheet__head">
+              <h2 id="sheet-title"><span aria-hidden="true">{{ type.emoji }}</span> {{ type.pad }}</h2>
+              <p class="sheet__tagline">{{ type.tagline }}</p>
+            </header>
+
+            <fieldset class="sheet__choice" :aria-describedby="fieldError('options') ? 'err-options' : 'choice-hint'">
+              <legend>{{ type.choice.legend }}</legend>
+              <p id="choice-hint" class="sheet__hint">{{ type.choice.kind === 'radio' ? 'Pick one (optional).' : 'Tick any that apply.' }}</p>
+              <div class="boxes">
+                <label v-for="option in type.choice.options" :key="option.id" class="box">
+                  <input
+                    v-if="type.choice.kind === 'radio'"
+                    v-model="radioPick"
+                    type="radio"
+                    :name="`choice-${type.id}`"
+                    :value="option.id"
+                  />
+                  <input v-else v-model="picks" type="checkbox" :value="option.id" />
+                  <span>{{ option.label }}</span>
+                </label>
+              </div>
+              <p v-if="fieldError('options')" id="err-options" class="field-error">{{ error.text }}</p>
+            </fieldset>
+
+            <div class="field">
+              <label for="ticket-message">{{ type.message.label }}</label>
+              <textarea
+                id="ticket-message"
+                ref="messageEl"
+                v-model="message"
+                class="lined"
+                rows="5"
+                required
+                :maxlength="LIMITS.message"
+                :placeholder="type.message.placeholder"
+                :aria-invalid="fieldError('message') ? 'true' : undefined"
+                :aria-describedby="fieldError('message') ? 'err-message count-message' : 'count-message'"
+              ></textarea>
+              <p id="count-message" class="sheet__hint">{{ message.length }} of {{ LIMITS.message }} characters</p>
+              <p v-if="fieldError('message')" id="err-message" class="field-error">{{ error.text }}</p>
+            </div>
+
+            <label class="box sign">
+              <input v-model="signed" type="checkbox" />
+              <span>Sign it, so I can write back</span>
+            </label>
+
+            <div v-if="signed" class="signature">
+              <div class="field">
+                <label for="ticket-name">From</label>
+                <input
+                  id="ticket-name"
+                  ref="nameEl"
+                  v-model="name"
+                  type="text"
+                  autocomplete="name"
+                  :maxlength="LIMITS.name"
+                  :aria-invalid="fieldError('name') ? 'true' : undefined"
+                  :aria-describedby="fieldError('name') ? 'err-name' : undefined"
+                />
+                <p v-if="fieldError('name')" id="err-name" class="field-error">{{ error.text }}</p>
+              </div>
+              <div class="field">
+                <label for="ticket-email">Reply to (email)</label>
+                <input
+                  id="ticket-email"
+                  ref="emailEl"
+                  v-model="email"
+                  type="email"
+                  autocomplete="email"
+                  :maxlength="LIMITS.email"
+                  :aria-invalid="fieldError('email') ? 'true' : undefined"
+                  :aria-describedby="fieldError('email') ? 'err-email' : undefined"
+                />
+                <p v-if="fieldError('email')" id="err-email" class="field-error">{{ error.text }}</p>
+              </div>
+            </div>
+
+            <p v-if="error && !error.field" class="form-error" role="alert">{{ error.text }}</p>
+
+            <div class="perforation" aria-hidden="true"></div>
+            <button type="submit" class="tear" :disabled="stage !== 'writing'">
+              {{ stage === 'writing' ? 'Tear off and send' : 'Sending…' }}
+            </button>
+          </form>
+
+          <!-- The stub that's left once it's sent -->
+          <div v-else key="sent" class="sheet sheet--stub">
+            <h2 ref="stubHeading" tabindex="-1">Ticket received</h2>
+            <p class="stamp" aria-hidden="true">Received</p>
+            <dl class="stub__facts">
+              <div><dt>Ticket</dt><dd>#{{ sent.number }}</dd></div>
+              <div><dt>Pad</dt><dd>{{ type.pad }}</dd></div>
+              <div v-if="sent.options.length"><dt>{{ type.choice.legend }}</dt><dd>{{ sent.options.join(', ') }}</dd></div>
+              <div><dt>Signed</dt><dd>{{ sent.name || 'No, it went in unsigned' }}</dd></div>
+            </dl>
+            <p>
+              Thanks! I read every one.<template v-if="sent.email"> I'll write back to {{ sent.email }} when I can.</template>
+            </p>
+            <button type="button" class="tear" @click="another">Write another</button>
+          </div>
+        </Transition>
+      </div>
+    </section>
+
+    <!-- Says what happened for screen readers, as the sheet moves -->
+    <p class="sr-only" role="status">{{ announcement }}</p>
+  </main>
+</template>
+
+<script setup>
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { LIMITS, TICKET_TYPES, ticketType, validateTicket } from '~/utils/tickets.mjs'
+
+useHead({
+  title: 'Support tickets · Hansel Wei',
+  meta: [
+    { name: 'description', content: 'Tear a ticket off a notepad: send a hug, a note, a thank-you, a bug report, a wish or a compliment.' },
+    { name: 'robots', content: 'noindex' }
+  ]
+})
 
 const route = useRoute()
 const router = useRouter()
 
-const currentStep = ref('type-selection') // type-selection, form, submitted
-const selectedType = ref(null)
-const isAnonymous = ref(true)
-const loading = ref(false)
-const error = ref(null)
+const typeId = ref(null)
+const unknownType = ref('')
+const stage = ref('writing') // writing → tearing → sent
+const picks = ref([])
+const radioPick = ref(null)
+const message = ref('')
+const signed = ref(false)
+const name = ref('')
+const email = ref('')
+const error = ref(null) // { text, field }
+const sent = ref(null)
+const announcement = ref('')
 
-// Form data
-const formData = ref({
-  name: '',
-  email: '',
-  message: '',
-})
+const messageEl = ref(null)
+const nameEl = ref(null)
+const emailEl = ref(null)
+const stubHeading = ref(null)
 
-// Get ticket type from URL or random
+const type = computed(() => ticketType(typeId.value))
+const options = computed(() => (type.value?.choice.kind === 'radio' ? (radioPick.value ? [radioPick.value] : []) : picks.value))
+const fieldError = field => error.value?.field === field
+
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+// ?type=hug opens that pad; anything else is just shown back as unknown (as text)
 onMounted(() => {
-  const typeParam = route.query.type
-  if (typeParam && ticketTypes.some(t => t.id === typeParam)) {
-    selectedType.value = typeParam
-    currentStep.value = 'form'
-  } else if (typeParam) {
-    // Invalid type parameter, stay in selection
-    currentStep.value = 'type-selection'
-  } else {
-    currentStep.value = 'type-selection'
-  }
+  const asked = Array.isArray(route.query.type) ? route.query.type[0] : route.query.type
+  if (ticketType(asked)) typeId.value = asked
+  else if (typeof asked === 'string' && asked) unknownType.value = asked.slice(0, 40)
 })
 
-const selectedTicketType = computed(() => {
-  return ticketTypes.find(t => t.id === selectedType.value)
-})
-
-const selectType = (typeId) => {
-  selectedType.value = typeId
-  currentStep.value = 'form'
-}
-
-const goBack = () => {
-  if (currentStep.value === 'form') {
-    currentStep.value = 'type-selection'
-    selectedType.value = null
-  }
-}
-
-const submitTicket = async () => {
+// A different pad: its own boxes, the same words, and the address bar says which pad it is
+watch(typeId, id => {
+  picks.value = []
+  radioPick.value = null
   error.value = null
-  
-  // Validation
-  if (!formData.value.message.trim()) {
-    error.value = 'Please write a message!'
-    return
+  unknownType.value = ''
+  if (stage.value === 'sent') {
+    message.value = ''
+    sent.value = null
+    stage.value = 'writing'
   }
-  
-  if (!isAnonymous.value) {
-    if (!formData.value.name.trim()) {
-      error.value = 'Please enter your name!'
-      return
-    }
-    if (!formData.value.email.trim() || !formData.value.email.includes('@')) {
-      error.value = 'Please enter a valid email!'
-      return
-    }
+  if (id && route.query.type !== id) router.replace({ query: { ...route.query, type: id } })
+  if (id) announcement.value = `${ticketType(id).pad} pad`
+})
+
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+
+const focusField = async field => {
+  await nextTick()
+  const el = { message: messageEl, name: nameEl, email: emailEl }[field]?.value
+  if (el) el.focus()
+  else if (field === 'options') document.querySelector('.sheet__choice input')?.focus()
+}
+
+const send = async () => {
+  if (stage.value !== 'writing') return
+  const body = { type: typeId.value, options: options.value, message: message.value, signed: signed.value, name: name.value, email: email.value }
+  const checked = validateTicket(body)
+  if (!checked.ticket) {
+    error.value = { text: checked.error, field: checked.field }
+    return focusField(checked.field)
   }
-
-  loading.value = true
-
+  error.value = null
+  stage.value = 'tearing'
+  announcement.value = 'Tearing off the sheet…'
+  const tearing = wait(reducedMotion() ? 0 : 700)
   try {
-    const response = await fetch('/api/tickets', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        type: selectedType.value,
-        message: formData.value.message,
-        isAnonymous: isAnonymous.value,
-        name: isAnonymous.value ? null : formData.value.name,
-        email: isAnonymous.value ? null : formData.value.email,
-      }),
-    })
-
-    if (!response.ok) {
-      throw new Error('Failed to send ticket')
+    const res = await fetch('/api/tickets', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    const reply = await res.json().catch(() => ({}))
+    if (!res.ok) throw Object.assign(new Error(reply.error || "The ticket didn't go through. Try again in a minute."), { field: reply.field })
+    await tearing
+    const labels = Object.fromEntries(type.value.choice.options.map(o => [o.id, o.label]))
+    sent.value = {
+      number: String(reply.id ?? '').replace(/[^a-z0-9]/gi, '').slice(0, 8).toUpperCase() || '1',
+      options: checked.ticket.options.map(id => labels[id]),
+      name: checked.ticket.name,
+      email: checked.ticket.email
     }
-
-    currentStep.value = 'submitted'
+    stage.value = 'sent'
+    announcement.value = 'Ticket received.'
   } catch (err) {
-    error.value = err.message || 'Something went wrong!'
-  } finally {
-    loading.value = false
+    await tearing
+    stage.value = 'writing'
+    announcement.value = ''
+    const field = ['options', 'message', 'name', 'email'].includes(err.field) ? err.field : null
+    error.value = { text: err.message || 'Something went wrong.', field }
+    if (field) focusField(field)
   }
 }
 
-const resetForm = () => {
-  formData.value = { name: '', email: '', message: '' }
-  isAnonymous.value = true
-  currentStep.value = 'type-selection'
-  selectedType.value = null
+// Once the stub has flipped in, focus goes to it (the button that sent it is gone)
+// and after "Write another", to the fresh sheet's lines
+let focusOnEnter = null
+const entered = () => {
+  if (stage.value === 'sent') stubHeading.value?.focus()
+  else if (focusOnEnter) focusField(focusOnEnter)
+  focusOnEnter = null
+}
+
+const another = () => {
+  message.value = ''
+  picks.value = []
+  radioPick.value = null
+  sent.value = null
+  stage.value = 'writing'
+  announcement.value = 'A fresh sheet.'
+  focusOnEnter = 'message'
 }
 </script>
 
-<template>
-  <div class="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center p-4">
-    <div class="w-full max-w-2xl">
-      <!-- Type Selection -->
-      <div
-        v-if="currentStep === 'type-selection'"
-        class="animate-fadeIn"
-      >
-        <div class="text-center mb-12">
-          <h1 class="text-5xl font-bold mb-2 bg-gradient-to-r from-pink-400 via-purple-400 to-cyan-400 bg-clip-text text-transparent">
-            Support Tickets
-          </h1>
-          <p class="text-slate-300 text-lg">Choose what you'd like to send</p>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
-          <button
-            v-for="type in ticketTypes"
-            :key="type.id"
-            @click="selectType(type.id)"
-            class="group relative overflow-hidden rounded-xl p-6 transition-all duration-300 hover:scale-105 active:scale-95"
-            :class="`bg-gradient-to-br ${type.color} shadow-lg hover:shadow-2xl`"
-          >
-            <div class="relative z-10">
-              <div class="text-5xl mb-3">{{ type.emoji }}</div>
-              <h3 class="text-white font-bold text-lg">{{ type.label }}</h3>
-            </div>
-            <div class="absolute inset-0 opacity-0 group-hover:opacity-20 bg-white transition-opacity duration-300"></div>
-          </button>
-        </div>
-
-        <div class="text-center text-slate-400 text-sm">
-          <p>No type specified? Click any ticket type to begin.</p>
-          <p v-if="route.query.type" class="text-red-400 mt-2">Unknown ticket type. Please select one.</p>
-        </div>
-      </div>
-
-      <!-- Form -->
-      <div v-if="currentStep === 'form'" class="animate-fadeIn">
-        <div class="text-center mb-8">
-          <div class="text-6xl mb-4">{{ selectedTicketType?.emoji }}</div>
-          <h2 class="text-3xl font-bold text-white mb-2">{{ selectedTicketType?.label }}</h2>
-          <p class="text-slate-300">Share what's on your mind</p>
-        </div>
-
-        <div class="bg-slate-800 bg-opacity-50 backdrop-blur-sm rounded-2xl p-8 border border-slate-700">
-          <!-- Anonymous Toggle -->
-          <div class="mb-6">
-            <label class="flex items-center cursor-pointer">
-              <input
-                v-model="isAnonymous"
-                type="checkbox"
-                class="checkbox checkbox-sm"
-              />
-              <span class="ml-3 text-slate-300">Send anonymously</span>
-            </label>
-          </div>
-
-          <!-- Contact Info -->
-          <div v-if="!isAnonymous" class="space-y-4 mb-6 animate-fadeIn">
-            <div>
-              <label class="block text-slate-300 text-sm font-medium mb-2">Name (optional callback)</label>
-              <input
-                v-model="formData.name"
-                type="text"
-                placeholder="Your name"
-                class="input input-bordered w-full bg-slate-700 border-slate-600 text-white placeholder-slate-500"
-              />
-            </div>
-            <div>
-              <label class="block text-slate-300 text-sm font-medium mb-2">Email (for reply)</label>
-              <input
-                v-model="formData.email"
-                type="email"
-                placeholder="your@email.com"
-                class="input input-bordered w-full bg-slate-700 border-slate-600 text-white placeholder-slate-500"
-              />
-            </div>
-          </div>
-
-          <!-- Message -->
-          <div class="mb-6">
-            <label class="block text-slate-300 text-sm font-medium mb-2">Message</label>
-            <textarea
-              v-model="formData.message"
-              placeholder="Write your message here..."
-              class="textarea textarea-bordered w-full h-32 bg-slate-700 border-slate-600 text-white placeholder-slate-500 resize-none"
-            ></textarea>
-          </div>
-
-          <!-- Error -->
-          <div v-if="error" class="mb-6 p-4 bg-red-900 bg-opacity-30 border border-red-500 rounded-lg text-red-200">
-            {{ error }}
-          </div>
-
-          <!-- Buttons -->
-          <div class="flex gap-4">
-            <button
-              @click="goBack"
-              class="btn btn-ghost flex-1 text-slate-300 hover:bg-slate-700"
-            >
-              Back
-            </button>
-            <button
-              @click="submitTicket"
-              :disabled="loading"
-              :class="[
-                'btn flex-1',
-                selectedTicketType ? `bg-gradient-to-r ${selectedTicketType.color} border-none text-white hover:opacity-90` : 'btn-disabled',
-              ]"
-            >
-              <span v-if="loading" class="loading loading-spinner loading-xs"></span>
-              <span v-else>Send Ticket</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Submitted -->
-      <div v-if="currentStep === 'submitted'" class="animate-fadeIn text-center">
-        <div class="mb-8">
-          <div class="text-7xl mb-6 animate-bounce">✨</div>
-          <h2 class="text-4xl font-bold text-white mb-3">Thank you!</h2>
-          <p class="text-slate-300 text-lg mb-2">Your {{ selectedTicketType?.label?.toLowerCase() }} has been sent</p>
-          <p v-if="!isAnonymous && formData.email" class="text-slate-400">
-            I'll get back to you at {{ formData.email }} soon!
-          </p>
-        </div>
-
-        <div class="bg-slate-800 bg-opacity-50 backdrop-blur-sm rounded-2xl p-8 border border-slate-700 mb-8">
-          <p class="text-slate-300 mb-4">
-            Your message has been compiled into a support ticket and sent to hi@hanselwei.dev
-          </p>
-          <p class="text-slate-400 text-sm">Type: <strong>{{ selectedTicketType?.label }}</strong></p>
-        </div>
-
-        <button
-          @click="resetForm"
-          class="btn btn-primary w-full"
-        >
-          Send Another Ticket
-        </button>
-      </div>
-    </div>
-  </div>
-</template>
-
 <style scoped>
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.ticket-page {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 1rem;
+  color: #ddd;
 }
 
-.animate-fadeIn {
-  animation: fadeIn 0.5s ease-out;
+.back {
+  color: #fbbf24;
+}
+
+h1 {
+  font-size: clamp(1.8rem, 7vw, 2.5rem);
+  margin: 1rem 0 0.5rem;
+}
+
+.intro {
+  margin-bottom: 1.5rem;
+  line-height: 1.6;
+}
+
+.hint {
+  color: #fcd34d;
+  margin: -0.5rem 0 1rem;
+}
+
+/* Paper: pastel sheets with dark ink, and an accent dark enough for text on them */
+.paper-rose { --paper: #ffe4e6; --accent: #9f1239; }
+.paper-sun { --paper: #fef3c7; --accent: #854d0e; }
+.paper-mint { --paper: #d1fae5; --accent: #065f46; }
+.paper-peach { --paper: #ffedd5; --accent: #9a3412; }
+.paper-lilac { --paper: #ede9fe; --accent: #5b21b6; }
+.paper-sky { --paper: #e0f2fe; --accent: #075985; }
+.paper-blank { --paper: #f5f5f4; --accent: #44403c; }
+
+/* The pads to pick from */
+.pads {
+  border: 0;
+  margin: 0 0 1.5rem;
+  padding: 0;
+}
+
+.pads legend {
+  font-weight: 700;
+  margin-bottom: 0.75rem;
+}
+
+.pads__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 0.75rem;
+}
+
+.mini {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.9rem 0.75rem 0.75rem;
+  border-radius: 0.35rem;
+  border-top: 0.5rem solid var(--accent);
+  background: var(--paper);
+  color: #1c1917;
+  cursor: pointer;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.15), 0 4px 0 -1px var(--paper), 0 5px 0 -1px rgba(0, 0, 0, 0.2);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.mini:hover {
+  transform: translateY(-3px) rotate(-1deg);
+}
+
+.mini--picked {
+  transform: translateY(-4px) rotate(-1.5deg);
+  outline: 3px solid #fbbf24;
+  outline-offset: 2px;
+}
+
+/* Keyboard focus on the hidden radio shows on its pad */
+.mini:has(input:focus-visible) {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+.mini__emoji {
+  font-size: 1.6rem;
+}
+
+.mini__label {
+  font-weight: 700;
+}
+
+.mini__pad {
+  font-size: 0.8rem;
+  color: var(--accent);
+}
+
+.mini__tick {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.5rem;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: #1c1917;
+  color: #fbbf24;
+  font-weight: 700;
+}
+
+/* The notepad: a binding at the top, sheets stacked under the one being written */
+.desk {
+  perspective: 1200px;
+}
+
+.pad {
+  position: relative;
+  padding-top: 1.25rem;
+  color: #1c1917;
+}
+
+.pad::before,
+.pad::after {
+  content: '';
+  position: absolute;
+  inset: 1.25rem 0 0;
+  background: var(--paper);
+  border-radius: 0 0 0.5rem 0.5rem;
+  filter: brightness(0.94);
+  transform: translateY(6px);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
+}
+
+.pad::after {
+  filter: brightness(0.97);
+  transform: translateY(3px);
+  box-shadow: none;
+}
+
+.pad__binding {
+  position: absolute;
+  top: 0;
+  left: -0.25rem;
+  right: -0.25rem;
+  height: 1.6rem;
+  z-index: 2;
+  border-radius: 0.35rem;
+  background: linear-gradient(#57534e, #292524);
+  box-shadow: 0 3px 4px rgba(0, 0, 0, 0.4);
+}
+
+.sheet {
+  position: relative;
+  z-index: 1;
+  padding: 1.75rem 1.5rem 1.25rem;
+  background: var(--paper);
+  border-radius: 0 0 0.5rem 0.5rem;
+  transform-origin: top center;
+  color-scheme: light; /* paper-white boxes and fields on the pastel sheet */
+}
+
+.sheet--blank {
+  min-height: 14rem;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  font-style: italic;
+}
+
+.sheet__head {
+  border-bottom: 3px double var(--accent);
+  padding-bottom: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.sheet__head h2,
+.sheet--stub h2 {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--accent);
+  letter-spacing: 0.02em;
+}
+
+.sheet__tagline,
+.sheet__hint {
+  font-size: 0.875rem;
+  color: #44403c;
+}
+
+.sheet__choice {
+  border: 0;
+  padding: 0;
+  margin: 0 0 1rem;
+}
+
+.sheet__choice legend {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.boxes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.35rem 1rem;
+  margin-top: 0.5rem;
+}
+
+.box {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+  cursor: pointer;
+}
+
+.box input {
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: var(--accent);
+  flex: none;
+}
+
+.field {
+  margin-bottom: 1rem;
+}
+
+.field label {
+  display: block;
+  font-weight: 700;
+  color: var(--accent);
+  margin-bottom: 0.25rem;
+}
+
+.field input,
+.field textarea {
+  width: 100%;
+  border: 0;
+  border-bottom: 2px solid #57534e;
+  background: transparent;
+  color: #1c1917;
+  font: inherit;
+  padding: 0.25rem 0.1rem;
+}
+
+.field input::placeholder,
+.field textarea::placeholder {
+  color: #57534e;
+}
+
+/* Ruled lines under the words, one per line of text */
+.field .lined {
+  line-height: 1.75rem;
+  resize: vertical;
+  background-image: repeating-linear-gradient(transparent, transparent calc(1.75rem - 1px), rgba(28, 25, 23, 0.28) calc(1.75rem - 1px), rgba(28, 25, 23, 0.28) 1.75rem);
+  background-attachment: local;
+}
+
+.field input:focus-visible,
+.field textarea:focus-visible,
+.box input:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+[aria-invalid='true'] {
+  border-bottom-color: #b91c1c !important;
+}
+
+.field-error,
+.form-error {
+  color: #991b1b;
+  font-weight: 700;
+  margin-top: 0.25rem;
+}
+
+.field-error::before,
+.form-error::before {
+  content: '⚠ ';
+}
+
+.sign {
+  margin-bottom: 0.75rem;
+  font-weight: 600;
+}
+
+.signature {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0 1rem;
+  animation: unfold 0.25s ease-out;
+}
+
+.perforation {
+  margin: 1.25rem -1.5rem 1rem;
+  border-top: 3px dashed rgba(28, 25, 23, 0.35);
+}
+
+.tear {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  border-radius: 0.4rem;
+  background: #1c1917;
+  color: #fef3c7;
+  font-weight: 700;
+  transition: transform 0.15s ease;
+}
+
+.tear:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.tear:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.tear:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.tear:disabled {
+  cursor: progress;
+}
+
+/* Sent: a stub with a rubber stamp */
+.sheet--stub {
+  text-align: center;
+}
+
+.sheet--stub h2:focus {
+  outline: none;
+}
+
+.sheet--stub h2:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.stamp {
+  display: inline-block;
+  margin: 0.75rem 0 1rem;
+  padding: 0.25rem 1rem;
+  border: 4px double #991b1b;
+  border-radius: 0.4rem;
+  color: #991b1b;
+  font-size: 1.6rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  transform: rotate(-8deg);
+  animation: stamp 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) 0.25s both;
+}
+
+.stub__facts {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0 auto 1rem;
+  max-width: 24rem;
+  text-align: left;
+}
+
+.stub__facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px dotted rgba(28, 25, 23, 0.4);
+}
+
+.stub__facts dt {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.sheet--stub > p:not(.stamp) {
+  margin-bottom: 1rem;
+}
+
+/* Animations: a page flips over the binding, a sent sheet is torn away */
+.flip-enter-active,
+.flip-leave-active {
+  transition: transform 0.35s ease, opacity 0.35s ease;
+}
+
+.flip-enter-from {
+  opacity: 0;
+  transform: translateY(14px) rotateX(-12deg);
+}
+
+.flip-leave-to {
+  opacity: 0;
+  transform: rotateX(85deg) translateY(-20px);
+}
+
+.sheet--tearing {
+  animation: tear 0.7s cubic-bezier(0.5, 0, 0.75, 0) forwards;
+  pointer-events: none;
+}
+
+@keyframes tear {
+  0% { transform: none; }
+  20% { transform: translateY(4px) rotate(-1.5deg); }
+  35% { transform: translateY(2px) rotate(1deg); }
+  100% { transform: translate(55%, -40%) rotate(16deg); opacity: 0; }
+}
+
+@keyframes stamp {
+  from { opacity: 0; transform: scale(2.4) rotate(-22deg); }
+  to { opacity: 1; transform: scale(1) rotate(-8deg); }
+}
+
+@keyframes unfold {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mini,
+  .tear,
+  .flip-enter-active,
+  .flip-leave-active {
+    transition: none;
+  }
+
+  .mini:hover,
+  .mini--picked {
+    transform: none;
+  }
+
+  .sheet--tearing,
+  .stamp,
+  .signature {
+    animation: none;
+  }
 }
 </style>

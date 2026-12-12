@@ -1,126 +1,75 @@
-// POST /api/tickets
-// Receives a support ticket submission and stores it in Netlify Blobs
-// A scheduled function or webhook can process these for email delivery
+// POST /api/tickets { type, options, message, signed, name?, email? } -> { id, type }
 //
-// Request body:
-// {
-//   type: "hug" | "note" | "thank-you" | "bug" | "feature" | "compliment",
-//   message: string,
-//   isAnonymous: boolean,
-//   name?: string,
-//   email?: string,
-// }
-
+// A support ticket torn off one of the notepads at /ticket (utils/tickets.mjs has the pads and the
+// rules, the same ones the page checks before sending). Tickets are kept in the "tickets" Netlify
+// Blobs store, one JSON document each under tickets/<day>/<id>, for reading later.
+//
+// Only the site's own pages can send one (Origin and Sec-Fetch-Site, as /api/kudos). Each visitor
+// can send up to DAILY_LIMIT a day: a counter keyed by an HMAC of their network and the day (so no
+// address is stored) is raised with onlyIfMatch on its ETag before the ticket is written. Nothing
+// a visitor wrote is logged.
+import { createHmac, randomUUID } from 'node:crypto'
 import { getStore } from '@netlify/blobs'
+import { validateTicket } from '../../utils/tickets.mjs'
+import { visitorNet } from './kudos.mjs'
 
-const TICKET_TYPES = {
-  'hug': { label: 'Hug', emoji: '🤗' },
-  'note': { label: 'Note', emoji: '📝' },
-  'thank-you': { label: 'Thank You', emoji: '🙏' },
-  'bug': { label: 'Bug Report', emoji: '🐛' },
-  'feature': { label: 'Feature Request', emoji: '✨' },
-  'compliment': { label: 'Compliment', emoji: '⭐' },
-}
+const MAX_BODY = 8 * 1024
+export const DAILY_LIMIT = 10
+const MAX_TRIES = 6
+const HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' }
+const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body), { status, headers: { ...HEADERS, ...extra } })
 
-const HEADERS = {
-  'content-type': 'application/json; charset=utf-8',
-  'cache-control': 'no-store',
-  'x-robots-tag': 'noindex',
-}
-
-const json = (body, status = 200, extra = {}) =>
-  new Response(JSON.stringify(body), { status, headers: { ...HEADERS, ...extra } })
-
-const isValidTicketType = (type) => Object.prototype.hasOwnProperty.call(TICKET_TYPES, type)
-
-const sanitizeInput = (str) => {
-  if (typeof str !== 'string') return ''
-  return str.slice(0, 10000).trim()
-}
-
-export const handleTickets = async (req, context) => {
-  if (req.method !== 'POST') {
-    return json({ error: 'Method not allowed' }, 405, { allow: 'POST' })
+// Raises today's count for this visitor; false once they're at the limit (or it's too busy)
+const takeOne = async (store, key) => {
+  for (let i = 0; i < MAX_TRIES; i++) {
+    const current = await store.getWithMetadata(key, { type: 'json' })
+    const used = Number.isSafeInteger(current?.data) && current.data > 0 ? current.data : 0
+    if (used >= DAILY_LIMIT) return false
+    const { modified } = await store.setJSON(key, used + 1, current ? { onlyIfMatch: current.etag } : { onlyIfNew: true })
+    if (modified) return true
   }
+  return false
+}
 
-  // Check origin
-  const allowed = new Set([new URL(req.url).origin])
+export const handleTickets = async (req, { store, ip = '', secret = '', now = Date.now(), origins = [], newId = randomUUID }) => {
+  if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405, { allow: 'POST' })
+  const allowed = new Set([new URL(req.url).origin, ...origins])
   const site = req.headers.get('sec-fetch-site')
-  if (!allowed.has(req.headers.get('origin')) || (site && site !== 'same-origin')) {
-    return json({ error: 'Forbidden' }, 403)
-  }
+  if (!allowed.has(req.headers.get('origin')) || (site && site !== 'same-origin')) return json({ error: 'Forbidden' }, 403)
 
+  const raw = await req.text()
+  if (raw.length > MAX_BODY) return json({ error: 'Too large' }, 413)
+  let body
   try {
-    const raw = await req.text()
-    if (raw.length > 50000) return json({ error: 'Too large' }, 413)
+    body = JSON.parse(raw)
+  } catch {
+    return json({ error: 'Bad request' }, 400)
+  }
+  const { ticket, error, field } = validateTicket(body)
+  if (!ticket) return json({ error, field }, 400)
 
-    let body
-    try {
-      body = JSON.parse(raw)
-    } catch {
-      return json({ error: 'Invalid JSON' }, 400)
+  const day = new Date(now).toISOString().slice(0, 10)
+  const visitor = createHmac('sha256', `tickets:${secret}`).update(`${visitorNet(ip)}\n${day}`).digest('hex')
+  try {
+    if (!(await takeOne(store, `limits/${day}/${visitor}`))) {
+      return json({ error: "That's a lot of tickets for one day. Try again tomorrow!" }, 429, { 'retry-after': '3600' })
     }
-
-    // Validation
-    if (!isValidTicketType(body.type)) {
-      return json({ error: 'Invalid ticket type' }, 400)
-    }
-
-    const message = sanitizeInput(body.message)
-    if (!message) {
-      return json({ error: 'Message cannot be empty' }, 400)
-    }
-
-    let name = null
-    let email = null
-
-    if (!body.isAnonymous) {
-      name = sanitizeInput(body.name)
-      email = sanitizeInput(body.email)
-      if (!name) {
-        return json({ error: 'Name is required for non-anonymous tickets' }, 400)
-      }
-      if (!email || !email.includes('@')) {
-        return json({ error: 'Valid email is required for non-anonymous tickets' }, 400)
-      }
-    }
-
-    const ticket = {
-      type: body.type,
-      message,
-      isAnonymous: body.isAnonymous,
-      name,
-      email,
-      timestamp: new Date().toISOString(),
-    }
-
-    // Store ticket in Blobs for reference and processing
-    try {
-      const store = getStore({ name: 'tickets', consistency: 'strong' })
-      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`
-      await store.set(id, JSON.stringify(ticket))
-      
-      // Log ticket submission for email processing via webhook/scheduled function
-      console.log(`New support ticket: ${id}`, ticket)
-    } catch (err) {
-      console.error('Failed to store ticket:', err)
-      return json(
-        { error: 'Failed to process ticket', details: err.message },
-        500
-      )
-    }
-
-    return json({
-      success: true,
-      message: 'Ticket sent successfully',
-      ticketType: body.type,
-    })
-  } catch (error) {
-    console.error('Unexpected error:', error)
-    return json({ error: 'Internal server error' }, 500)
+    const id = newId()
+    await store.setJSON(`tickets/${day}/${id}`, { ...ticket, id, at: new Date(now).toISOString() })
+    console.log(`ticket ${id} (${ticket.type})`)
+    return json({ id, type: ticket.type })
+  } catch (err) {
+    console.error('tickets: could not save', err?.name ?? 'error')
+    return json({ error: "The ticket didn't go through. Try again in a minute." }, 503)
   }
 }
 
-export default handleTickets
+export default async (req, context) =>
+  handleTickets(req, {
+    store: getStore({ name: 'tickets', consistency: 'strong' }),
+    ip: context?.ip ?? '',
+    secret: process.env.GITHUB_CLIENT_SECRET ?? '',
+    origins: [process.env.URL, process.env.DEPLOY_URL, process.env.DEPLOY_PRIME_URL].filter(Boolean).map(u => new URL(u).origin)
+  })
 
 export const config = { path: '/api/tickets' }
