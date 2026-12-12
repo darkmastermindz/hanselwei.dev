@@ -67,3 +67,7 @@ test('brunch or coffee: Charlotte locals get "CLT forever 💚", and CLT is in t
   assert.equal(glossary.clt.term, 'CLT')
   assert.match(page, /<TermText :text="note" \/>/)
 })
+
+test('reporting a bug and requesting a feature come last on the list', () => {
+  assert.deepEqual(TICKET_TYPES.slice(-2).map(t => t.id), ['bug', 'feature'])
+})

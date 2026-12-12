@@ -15,13 +15,13 @@ pad added there shows up and is accepted in one place.
 | 🤗 Send a Hug | Hug Voucher | This hug is for · Hug size | or a tick | optional |
 | 📝 Leave a Note | While You Were Out | They… · About | or a tick | optional |
 | 🙏 Say Thank You | Official Thank-You Slip | Thanks for · Delivered with | or a tick | optional |
-| 🐛 Report a Bug | Bug Sighting Report | How bad is it? · Spotted on · Using a | required | optional |
-| ✨ Request Feature | Wish List | It's about · How soon? | or a tick | optional |
 | ⭐ Give Compliment | Certificate of Awesome | Awarded for · Level | or a tick | optional |
-| 💌 Send a Holiday Card | Holiday Card | Wishing you · Signed with | or a tick | optional |
 | 🎤 Ask Me Anything | Ask Me Anything | It's about · Answer it (required: by email, on the Curiosity Feed, or either) | required | optional; required for an answer by email |
+| 💌 Send a Holiday Card | Holiday Card | Wishing you · Signed with | or a tick | optional |
 | ☕ Grab Brunch or Coffee | Brunch & Coffee Pass | Make it (required) · Good times for me · Where | or a tick | name + email, phone optional |
 | 🗺️ Propose a Sidequest | Sidequest Proposal | Meeting (required) · Remind us (required) · Bring | required | name + email + callback number |
+| 🐛 Report a Bug | Bug Sighting Report | How bad is it? · Spotted on · Using a | required | optional |
+| ✨ Request Feature | Wish List | It's about · How soon? | or a tick | optional |
 
 - **Charlotte locals**: ticking "Charlotte local only" on the brunch pad shows **CLT forever 💚**
   under it (and on the stub). An option's `note` is shown while it's ticked, announced politely,

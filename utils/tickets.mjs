@@ -128,84 +128,6 @@ export const TICKET_TYPES = [
     message: { label: 'What made it count', placeholder: 'Thank you for…', required: false }
   },
   {
-    id: 'bug',
-    label: 'Report a Bug',
-    emoji: '🐛',
-    pad: 'Bug Sighting Report',
-    tagline: 'Please describe the critter as best you can.',
-    paper: 'peach',
-    choices: [
-      {
-        id: 'severity',
-        kind: 'radio',
-        legend: 'How bad is it?',
-        options: [
-          { id: 'cosmetic', label: 'Looks a bit off' },
-          { id: 'annoying', label: 'Annoying' },
-          { id: 'broken', label: 'Something is broken' },
-          { id: 'on-fire', label: 'Everything is on fire' }
-        ]
-      },
-      {
-        id: 'where',
-        kind: 'checkbox',
-        legend: 'Spotted on',
-        options: [
-          { id: 'home', label: 'The home page' },
-          { id: 'blog', label: 'The blog' },
-          { id: 'gear', label: 'The gear lists' },
-          { id: 'elsewhere', label: 'Somewhere else' }
-        ]
-      },
-      {
-        id: 'device',
-        kind: 'checkbox',
-        legend: 'Using a',
-        options: [
-          { id: 'phone', label: 'Phone' },
-          { id: 'tablet', label: 'Tablet' },
-          { id: 'foldable', label: 'Foldable' },
-          { id: 'computer', label: 'Computer' }
-        ]
-      }
-    ],
-    contact: NO_CONTACT,
-    message: { label: 'What happened?', placeholder: 'I tapped … and expected … but saw …', required: true }
-  },
-  {
-    id: 'feature',
-    label: 'Request Feature',
-    emoji: '✨',
-    pad: 'Wish List',
-    tagline: 'Wishes granted on a best-effort basis.',
-    paper: 'lilac',
-    choices: [
-      {
-        id: 'about',
-        kind: 'checkbox',
-        legend: "It's about",
-        options: [
-          { id: 'looks', label: 'How it looks' },
-          { id: 'speed', label: 'How fast it is' },
-          { id: 'new', label: 'Something new' },
-          { id: 'game', label: 'Another game' }
-        ]
-      },
-      {
-        id: 'soon',
-        kind: 'radio',
-        legend: 'How soon?',
-        options: [
-          { id: 'someday', label: 'Someday' },
-          { id: 'soon', label: 'Soon' },
-          { id: 'yesterday', label: 'Yesterday, please' }
-        ]
-      }
-    ],
-    contact: NO_CONTACT,
-    message: { label: 'I wish this site…', placeholder: 'Had a button that…', required: false }
-  },
-  {
     id: 'compliment',
     label: 'Give Compliment',
     emoji: '⭐',
@@ -406,6 +328,84 @@ export const TICKET_TYPES = [
     ],
     contact: { required: true, phone: 'required' },
     message: { label: 'Quest details (the plan, who else is coming)', placeholder: 'We meet at the trailhead, then…', required: true }
+  },
+  {
+    id: 'bug',
+    label: 'Report a Bug',
+    emoji: '🐛',
+    pad: 'Bug Sighting Report',
+    tagline: 'Please describe the critter as best you can.',
+    paper: 'peach',
+    choices: [
+      {
+        id: 'severity',
+        kind: 'radio',
+        legend: 'How bad is it?',
+        options: [
+          { id: 'cosmetic', label: 'Looks a bit off' },
+          { id: 'annoying', label: 'Annoying' },
+          { id: 'broken', label: 'Something is broken' },
+          { id: 'on-fire', label: 'Everything is on fire' }
+        ]
+      },
+      {
+        id: 'where',
+        kind: 'checkbox',
+        legend: 'Spotted on',
+        options: [
+          { id: 'home', label: 'The home page' },
+          { id: 'blog', label: 'The blog' },
+          { id: 'gear', label: 'The gear lists' },
+          { id: 'elsewhere', label: 'Somewhere else' }
+        ]
+      },
+      {
+        id: 'device',
+        kind: 'checkbox',
+        legend: 'Using a',
+        options: [
+          { id: 'phone', label: 'Phone' },
+          { id: 'tablet', label: 'Tablet' },
+          { id: 'foldable', label: 'Foldable' },
+          { id: 'computer', label: 'Computer' }
+        ]
+      }
+    ],
+    contact: NO_CONTACT,
+    message: { label: 'What happened?', placeholder: 'I tapped … and expected … but saw …', required: true }
+  },
+  {
+    id: 'feature',
+    label: 'Request Feature',
+    emoji: '✨',
+    pad: 'Wish List',
+    tagline: 'Wishes granted on a best-effort basis.',
+    paper: 'lilac',
+    choices: [
+      {
+        id: 'about',
+        kind: 'checkbox',
+        legend: "It's about",
+        options: [
+          { id: 'looks', label: 'How it looks' },
+          { id: 'speed', label: 'How fast it is' },
+          { id: 'new', label: 'Something new' },
+          { id: 'game', label: 'Another game' }
+        ]
+      },
+      {
+        id: 'soon',
+        kind: 'radio',
+        legend: 'How soon?',
+        options: [
+          { id: 'someday', label: 'Someday' },
+          { id: 'soon', label: 'Soon' },
+          { id: 'yesterday', label: 'Yesterday, please' }
+        ]
+      }
+    ],
+    contact: NO_CONTACT,
+    message: { label: 'I wish this site…', placeholder: 'Had a button that…', required: false }
   }
 ]
 
