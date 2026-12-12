@@ -393,3 +393,22 @@ export const BAD_SIDEQUEST_FIELDS = [
 
 // Callback numbers a sidequest or brunch refuses
 export const BAD_PHONES = ['123', '555-01', 'call me', '+1 (704) 555-0123 ext 9', '7045550123\r\nX-Header: y', '<script>', '1'.repeat(16), '++17045550123', '+'.padEnd(40, '1')]
+
+// Instagram handles a community or creator content ticket must refuse
+export const BAD_INSTAGRAM = [
+  '@',
+  '@@ada',
+  'ada climbs',
+  '.ada',
+  'ada.',
+  'ada..climbs',
+  'ada-climbs',
+  'https://instagram.com/ada',
+  'instagram.com/ada',
+  'x'.repeat(31),
+  '<script>alert(1)</script>',
+  'ada\r\nBcc: victim@example.com',
+  'ada"onmouseover="x',
+  'ádá',
+  'ada@example.com'
+]

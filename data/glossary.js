@@ -70,6 +70,11 @@ export const glossary = {
     short: 'Charlotte, North Carolina: the code of its airport, and what locals call the city.',
     href: 'https://en.wikipedia.org/wiki/Charlotte_Douglas_International_Airport'
   },
+  ugc: {
+    term: 'UGC',
+    short: 'User-generated content: photos, videos and reviews made by real customers or creators rather than the brand itself.',
+    href: 'https://en.wikipedia.org/wiki/User-generated_content'
+  },
   cli: {
     term: 'CLI',
     short: 'Command-line interface: a program you use by typing commands in a terminal.',

@@ -20,6 +20,8 @@ pad added there shows up and is accepted in one place.
 | 💌 Send a Holiday Card | Holiday Card | Wishing you · Signed with | or a tick | optional |
 | ☕ Grab Brunch or Coffee | Brunch & Coffee Pass | Make it (required) · Good times for me · Where | or a tick | name + email, phone optional |
 | 🗺️ Propose a Sidequest | Sidequest Proposal | Meeting (required) · Remind us (required) · Bring | required | name + email + callback number |
+| 🤝 Community Request | Community Request Form | Organization (blank) · I'd love help with (required, tick at least one) · Where · Timeline | required | name + email **or** Instagram, phone optional |
+| 📸 Request Creator Content | Creator Content Request | Brand (blank) · What you need (required) · Where it will run (required) · The vibe · Budget | required | name + email **or** Instagram, phone optional |
 | 🐛 Report a Bug | Bug Sighting Report | How bad is it? · Spotted on · Using a | required | optional |
 | ✨ Request Feature | Wish List | It's about · How soon? | or a tick | optional |
 
@@ -35,6 +37,12 @@ pad added there shows up and is accepted in one place.
 - **Ask Me Anything**: the question is required, and so is how to answer it. Choosing "Just to me,
   by email" (an option with `needsContact`) ticks "Sign it" for the visitor; sending it unsigned
   is refused with an error on that box.
+- **Community Request** and **Creator Content** (UGC, in `data/glossary.js`): a blank for the
+  community or brand, required tick boxes, and the details. Either an email or an Instagram handle
+  will do for a callback (`contact.instagram`): `@` optional, 1 to 30 letters, digits, dots and
+  underscores, no dot at either end or two in a row (`instagramHandle`). The handle is kept as
+  `instagram`, metadata says only `hasInstagram`, and the email shows it with a profile link. With
+  no email there's no reply-to, and the stub says I'll reach out on Instagram.
 - **Sidequest**: every blank of a calendar invite is required: quest name, date (today to a year
   ahead), start and end time (end after start), time zone (from `TIME_ZONES`), and location (an
   address, a place or a video call link), plus how you're meeting, a reminder, the plan, and your
@@ -87,7 +95,7 @@ checks every pad has one, at least two tick-box groups, and text that keeps 4.5:
   address stored), raised with an ETag check so tickets sent at once are all counted.
 - Tickets are saved to the `tickets` Netlify Blobs store as `tickets/<type>/<day>/<id>`, so each
   kind lists on its own. Each blob carries metadata (`ticketMetadata`): `type`, `pad`, `id`, `at`,
-  `signed`, `hasPhone`, `ticks` (`group:option`, e.g. `where:charlotte`), `words` (how long the
+  `signed`, `hasPhone`, `hasInstagram`, `ticks` (`group:option`, e.g. `where:charlotte`), `words` (how long the
   message is) and, for a sidequest, `date`, `start`, `end` and `timezone`. No names, addresses or
   words go in metadata. Nothing a visitor wrote is logged, and storage errors aren't passed back
   to the page.
@@ -131,10 +139,10 @@ Read them with the Netlify CLI, e.g. `netlify blobs:list tickets --prefix ticket
 ## Tests
 
 - `tests/security/tickets.test.mjs`: hostile bodies (`TICKET_BODIES`), addresses (`BAD_EMAILS`),
-  phone numbers (`BAD_PHONES`) and sidequest blanks (`BAD_SIDEQUEST_FIELDS`) in
+  phone numbers (`BAD_PHONES`), Instagram handles (`BAD_INSTAGRAM`) and sidequest blanks (`BAD_SIDEQUEST_FIELDS`) in
   `tests/security/payloads.mjs`; origins, the daily limit, keys and metadata, logging and error messages.
 - `tests/security/ticket-mail.test.mjs`: time zone conversion (with daylight saving), the invite's
   lines and folding, invite and email injection, who gets what, the invite cap, mail failures, and
   the Resend request.
 - `tests/app/tickets.test.mjs`: every pad is complete and readable.
-- `tests/e2e/a11y.spec.mjs`: "Support tickets", including the brunch pad (with the Charlotte note) and a whole sidequest.
+- `tests/e2e/a11y.spec.mjs`: "Support tickets", including the brunch pad (with the Charlotte note) a whole sidequest, and the community (Instagram only) and creator content pads.

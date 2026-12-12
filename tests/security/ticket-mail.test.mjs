@@ -230,3 +230,25 @@ test('a holiday card is stamped with the season it was sent in, by the server, n
   assert.equal((await hug.json()).theme, undefined)
   assert.equal((await store.get('tickets/hug/2026-12-12/h1', { type: 'json' })).theme, undefined)
 })
+
+test('an Instagram-only ticket says where to reach them, with no reply-to address', () => {
+  const { ticket } = validateTicket({
+    type: 'community',
+    fields: { org: 'Charlotte Climbing Club' },
+    choices: { ask: ['speaking'] },
+    message: 'A talk at our winter meetup?',
+    name: 'Ada',
+    instagram: '@ada.climbs'
+  })
+  const emails = ticketEmails(ticket, { id: 'c1', owner: OWNER, now: NOW })
+  assert.equal(emails.length, 1, 'only the owner is emailed')
+  const [mail] = emails
+  assert.deepEqual(mail.to, [OWNER])
+  assert.equal(mail.replyTo, undefined)
+  assert.match(mail.text, /From: Ada \(@ada\.climbs\)/)
+  assert.match(mail.text, /Instagram: @ada\.climbs \(https:\/\/www\.instagram\.com\/ada\.climbs\/\)/)
+  assert.match(mail.text, /reach out on Instagram at @ada\.climbs/)
+  assert.match(mail.text, /I'd love help with: Speaking at a meetup or event/)
+  const both = ticketEmails(validateTicket({ ...ticket, instagram: 'ada', email: 'ada@example.com' }).ticket, { id: 'c2', owner: OWNER, now: NOW })
+  assert.equal(both[0].replyTo, 'ada@example.com')
+})

@@ -138,8 +138,9 @@ export const ticketRows = ticket => {
     const notes = group.options.filter(o => o.note && ids.includes(o.id)).map(o => o.note)
     if (picked.length) rows.push([group.legend, [...picked, ...notes].join(', ')])
   }
-  rows.push(['From', ticket.signed ? `${ticket.name} <${ticket.email}>` : 'Unsigned'])
+  rows.push(['From', !ticket.signed ? 'Unsigned' : ticket.email ? `${ticket.name} <${ticket.email}>` : `${ticket.name} (@${ticket.instagram})`])
   if (ticket.phone) rows.push(['Callback number', ticket.phone])
+  if (ticket.instagram) rows.push(['Instagram', `@${ticket.instagram} (https://www.instagram.com/${ticket.instagram}/)`])
   return rows
 }
 
@@ -165,13 +166,13 @@ export const ticketEmails = (ticket, { id, owner, now = Date.now() }) => {
     : undefined
   const what = event ? oneLine(ticket.fields.title) : oneLine(ticket.message, 60) || rows.find(([k]) => k !== 'From')?.[1] || 'a new ticket'
   const intro = `A new ${type.pad} ticket (#${id}) from ${SITE}/ticket.`
-  const outro = ticket.signed ? 'Reply to this email to write back.' : 'It was sent unsigned.'
+  const outro = !ticket.signed ? 'It was sent unsigned.' : ticket.email ? 'Reply to this email to write back.' : `No email given: reach out on Instagram at @${ticket.instagram}.`
 
   const emails = [
     {
       to: [owner],
       subject: oneLine(`${ticket.theme?.emoji || type.emoji} ${type.pad}${ticket.theme ? ` (${ticket.theme.name})` : ''}: ${what}`, 150),
-      ...(ticket.signed && { replyTo: ticket.email }),
+      ...(ticket.signed && ticket.email && { replyTo: ticket.email }),
       text: textBody(intro, rows, ticket.message, outro),
       html: htmlBody(intro, rows, ticket.message, outro),
       ...(invite && { attachments: invite })

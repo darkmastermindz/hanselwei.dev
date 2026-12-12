@@ -4,8 +4,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DAILY_LIMIT, handleTickets } from '../../netlify/functions/tickets.mjs'
-import { LIMITS, TICKET_TYPES, cleanText, isEmail, isPhone, ticketMetadata, tickedNotes, ticketType, validateTicket } from '../../utils/tickets.mjs'
-import { BAD_EMAILS, BAD_PHONES, BAD_SIDEQUEST_FIELDS, PROTOTYPE_KEYS, TICKET_BODIES, XSS_HTML } from './payloads.mjs'
+import { LIMITS, TICKET_TYPES, cleanText, instagramHandle, isEmail, isPhone, ticketMetadata, tickedNotes, ticketType, validateTicket } from '../../utils/tickets.mjs'
+import { BAD_EMAILS, BAD_INSTAGRAM, BAD_PHONES, BAD_SIDEQUEST_FIELDS, PROTOTYPE_KEYS, TICKET_BODIES, XSS_HTML } from './payloads.mjs'
 
 // An in-memory stand-in for a Netlify Blobs store, with its conditional writes
 const memoryStore = () => {
@@ -55,9 +55,9 @@ test('a good ticket is kept with only its known fields', async () => {
   assert.deepEqual(await res.json(), { id: 'abc', type: 'hug', emailed: false, invited: false })
   assert.deepEqual(tickets(store), ['tickets/hug/2026-12-12/abc'])
   const kept = await store.get('tickets/hug/2026-12-12/abc', { type: 'json' })
-  assert.deepEqual(Object.keys(kept).sort(), ['at', 'choices', 'email', 'fields', 'id', 'message', 'name', 'phone', 'signed', 'type'])
+  assert.deepEqual(Object.keys(kept).sort(), ['at', 'choices', 'email', 'fields', 'id', 'instagram', 'message', 'name', 'phone', 'signed', 'type'])
   assert.deepEqual(kept.choices, { for: ['rough-day'], size: [] })
-  assert.deepEqual([kept.name, kept.email, kept.phone], [null, null, null])
+  assert.deepEqual([kept.name, kept.email, kept.phone, kept.instagram], [null, null, null, null])
 })
 
 test('hostile bodies are refused, and nothing is kept', async () => {
@@ -227,6 +227,7 @@ test('each kind of ticket is kept apart, with metadata that lists it without ope
     at: new Date(NOW).toISOString(),
     signed: true,
     hasPhone: true,
+    hasInstagram: false,
     ticks: ['how:in-person', 'remind:1-day', 'bring:water', 'bring:snacks'],
     words: QUEST.message.length,
     date: '2026-12-20',
@@ -245,7 +246,7 @@ test('each kind of ticket is kept apart, with metadata that lists it without ope
 
 test('metadata is only made from a checked ticket', () => {
   const { ticket } = validateTicket(GOOD)
-  assert.deepEqual(Object.keys(ticketMetadata(ticket, { id: 'x', at: 'now' })).sort(), ['at', 'hasPhone', 'id', 'pad', 'signed', 'ticks', 'type', 'words'])
+  assert.deepEqual(Object.keys(ticketMetadata(ticket, { id: 'x', at: 'now' })).sort(), ['at', 'hasInstagram', 'hasPhone', 'id', 'pad', 'signed', 'ticks', 'type', 'words'])
 })
 
 test('ask me anything: pick how to answer, and an answer by email needs a signature', () => {
@@ -257,4 +258,65 @@ test('ask me anything: pick how to answer, and an answer by email needs a signat
   for (const signed of [false, undefined, 'true', 1]) assert.equal(validateTicket({ ...reply, signed, name: 'Ada', email: 'ada@example.com' }).field, 'signed', String(signed))
   assert.equal(validateTicket({ ...reply, signed: true, name: 'Ada', email: 'nope' }).field, 'email')
   assert.equal(validateTicket({ ...reply, signed: true, name: 'Ada', email: 'ada@example.com' }).ticket.email, 'ada@example.com')
+})
+
+const COMMUNITY = {
+  type: 'community',
+  fields: { org: 'Charlotte Climbing Club' },
+  choices: { ask: ['speaking', 'mentoring'], format: ['in-person'] },
+  message: 'Would you give a talk at our winter meetup?',
+  name: 'Ada',
+  email: '',
+  instagram: '@ada.climbs'
+}
+const UGC = {
+  type: 'ugc',
+  fields: { brand: 'Trail Snacks Co' },
+  choices: { deliverables: ['photos', 'video'], usage: ['organic'], niche: ['outdoors'], budget: ['paid'] },
+  message: 'Two reels and five photos of our bars on a climb.',
+  name: 'Ada',
+  email: 'ada@example.com'
+}
+
+test('community and creator content: an Instagram handle can stand in for the email', () => {
+  const community = validateTicket(COMMUNITY).ticket
+  assert.equal(community.instagram, 'ada.climbs', 'the @ is dropped')
+  assert.equal(community.email, null)
+  assert.equal(community.signed, true)
+  const ugc = validateTicket(UGC).ticket
+  assert.deepEqual([ugc.email, ugc.instagram], ['ada@example.com', null])
+  assert.deepEqual(validateTicket({ ...UGC, instagram: 'ada_makes' }).ticket.instagram, 'ada_makes')
+  // One of the two is needed, and an email that's given must be a real one
+  assert.equal(validateTicket({ ...COMMUNITY, instagram: '' }).field, 'email')
+  assert.equal(validateTicket({ ...COMMUNITY, instagram: '   ' }).field, 'email')
+  assert.equal(validateTicket({ ...COMMUNITY, email: 'nope' }).field, 'email')
+  // Other pads have no Instagram: it's dropped, and the email is still needed
+  assert.equal(validateTicket({ ...QUEST, instagram: 'ada' }, { now: NOW }).ticket.instagram, null)
+  assert.equal(validateTicket({ ...QUEST, email: '', instagram: 'ada' }, { now: NOW }).field, 'email')
+  // The required boxes and blanks
+  assert.equal(validateTicket({ ...COMMUNITY, choices: { format: ['online'] } }).field, 'choice:ask')
+  assert.match(validateTicket({ ...COMMUNITY, choices: {} }).error, /^Tick at least one for/)
+  assert.equal(validateTicket({ ...UGC, choices: { deliverables: ['photos'] } }).field, 'choice:usage')
+  assert.match(validateTicket({ ...UGC, choices: { deliverables: ['photos'] } }).error, /^Pick one for/)
+  assert.equal(validateTicket({ ...UGC, fields: {} }).field, 'field:brand')
+  assert.equal(validateTicket({ ...COMMUNITY, fields: { org: ' ' } }).field, 'field:org')
+  assert.equal(validateTicket({ ...UGC, message: '' }).field, 'message')
+})
+
+test('Instagram handles: letters, digits, dots and underscores, nothing else', () => {
+  for (const handle of BAD_INSTAGRAM) {
+    assert.equal(instagramHandle(handle), null, handle)
+    assert.equal(validateTicket({ ...COMMUNITY, instagram: handle }).field, 'instagram', handle)
+  }
+  for (const handle of ['ada', '@ada', 'ada.climbs', '_ada_', 'a1.b2_c3', 'x'.repeat(30), `@${'x'.repeat(30)}`]) assert.ok(instagramHandle(handle), handle)
+})
+
+test('an Instagram-only ticket is kept and listed without the handle', async () => {
+  const store = memoryStore()
+  const res = await handleTickets(post(JSON.stringify(COMMUNITY)), { store, ip: '1.1.1.1', now: NOW, newId: () => 'c1' })
+  assert.equal(res.status, 200)
+  const { data, metadata } = await store.getWithMetadata('tickets/community/2026-12-12/c1', { type: 'json' })
+  assert.deepEqual([data.instagram, data.email], ['ada.climbs', null])
+  assert.equal(metadata.hasInstagram, true)
+  assert.doesNotMatch(JSON.stringify(metadata), /ada|climbs|Charlotte/i)
 })

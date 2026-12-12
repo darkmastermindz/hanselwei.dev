@@ -10,7 +10,8 @@
 //            ticked; ticking a needsContact option means the sheet must be signed
 //   fields   blanks to fill in: { id, label, input: 'text' | 'date' | 'time' | 'select', max?, options? }
 //            (all required)
-//   contact  { required: name and email must be given, phone: 'none' | 'optional' | 'required' }
+//   contact  { required: name and email must be given, phone: 'none' | 'optional' | 'required',
+//            instagram?: an Instagram handle may stand in for the email (one of the two is needed) }
 //   message  { label, placeholder, required }: when not required, a sheet needs words or a tick
 
 export const TIME_ZONES = [
@@ -330,6 +331,116 @@ export const TICKET_TYPES = [
     message: { label: 'Quest details (the plan, who else is coming)', placeholder: 'We meet at the trailhead, then…', required: true }
   },
   {
+    id: 'community',
+    label: 'Community Request',
+    emoji: '🤝',
+    pad: 'Community Request Form',
+    tagline: 'Meetups, mentoring, hackathons and the people who make them happen.',
+    paper: 'teal',
+    fields: [
+      { id: 'org', label: 'Community or organization', input: 'text', max: 120, autocomplete: 'organization' }
+    ],
+    choices: [
+      {
+        id: 'ask',
+        kind: 'checkbox',
+        legend: "I'd love help with",
+        required: true,
+        options: [
+          { id: 'speaking', label: 'Speaking at a meetup or event' },
+          { id: 'mentoring', label: 'Mentoring or a career chat' },
+          { id: 'volunteering', label: 'Volunteering or organizing' },
+          { id: 'hackathon', label: 'Judging or mentoring at a hackathon' },
+          { id: 'other', label: 'Something else' }
+        ]
+      },
+      {
+        id: 'format',
+        kind: 'radio',
+        legend: 'Where',
+        options: [
+          { id: 'in-person', label: 'In person' },
+          { id: 'online', label: 'Online' },
+          { id: 'either', label: 'Either works' }
+        ]
+      },
+      {
+        id: 'when',
+        kind: 'radio',
+        legend: 'Timeline',
+        options: [
+          { id: 'this-month', label: 'This month' },
+          { id: 'few-months', label: 'In the next few months' },
+          { id: 'no-rush', label: 'No rush' }
+        ]
+      }
+    ],
+    contact: { required: true, phone: 'optional', instagram: true },
+    message: { label: 'Tell me about it (the group, the date, what you have in mind)', placeholder: 'We run a monthly meetup for…', required: true }
+  },
+  {
+    id: 'ugc',
+    label: 'Request Creator Content',
+    emoji: '📸',
+    pad: 'Creator Content Request',
+    tagline: 'UGC for your brand: photos, short videos and honest reviews.',
+    paper: 'blush',
+    fields: [
+      { id: 'brand', label: 'Brand or business', input: 'text', max: 120, autocomplete: 'organization' }
+    ],
+    choices: [
+      {
+        id: 'deliverables',
+        kind: 'checkbox',
+        legend: 'What you need',
+        required: true,
+        options: [
+          { id: 'photos', label: 'Photos' },
+          { id: 'video', label: 'Short videos or reels' },
+          { id: 'review', label: 'A written review' },
+          { id: 'unboxing', label: 'An unboxing' },
+          { id: 'stories', label: 'Stories' }
+        ]
+      },
+      {
+        id: 'usage',
+        kind: 'radio',
+        legend: 'Where it will run',
+        required: true,
+        options: [
+          { id: 'organic', label: 'Organic social posts' },
+          { id: 'ads', label: 'Paid ads' },
+          { id: 'site', label: 'Website or product page' },
+          { id: 'unsure', label: 'Not sure yet' }
+        ]
+      },
+      {
+        id: 'niche',
+        kind: 'checkbox',
+        legend: 'The vibe',
+        options: [
+          { id: 'outdoors', label: 'Outdoors and climbing' },
+          { id: 'coffee', label: 'Coffee' },
+          { id: 'tech', label: 'Tech and gadgets' },
+          { id: 'camera', label: 'Camera gear' },
+          { id: 'fitness', label: 'Fitness and yoga' }
+        ]
+      },
+      {
+        id: 'budget',
+        kind: 'radio',
+        legend: 'Budget',
+        options: [
+          { id: 'gifted', label: 'Gifted product' },
+          { id: 'paid', label: 'Paid' },
+          { id: 'talk', label: "Let's talk" }
+        ]
+      }
+    ],
+    contact: { required: true, phone: 'optional', instagram: true },
+    message: { label: 'The brief (the product, the deadline, anything I should know)', placeholder: 'We make trail snacks and…', required: true }
+  },
+  {
     id: 'bug',
     label: 'Report a Bug',
     emoji: '🐛',
@@ -409,7 +520,7 @@ export const TICKET_TYPES = [
   }
 ]
 
-export const LIMITS = { message: 2000, name: 80, email: 254, phone: 32, field: 200 }
+export const LIMITS = { message: 2000, name: 80, email: 254, phone: 32, field: 200, instagram: 31 }
 
 const BY_ID = Object.fromEntries(TICKET_TYPES.map(t => [t.id, t]))
 
@@ -431,6 +542,15 @@ export const isPhone = value => {
   if (typeof value !== 'string' || value.length > LIMITS.phone || !/^\+?[0-9 ().-]+$/.test(value)) return false
   const digits = value.replace(/\D/g, '').length
   return digits >= 7 && digits <= 15
+}
+
+// An Instagram handle, with or without its @: 1 to 30 letters, digits, dots and underscores, no
+// dot at either end and no two dots in a row. Returns the bare handle, or null.
+export const instagramHandle = value => {
+  if (typeof value !== 'string' || value.length > LIMITS.instagram) return null
+  const handle = value.startsWith('@') ? value.slice(1) : value
+  if (!/^[A-Za-z0-9._]{1,30}$/.test(handle) || handle.startsWith('.') || handle.endsWith('.') || handle.includes('..')) return null
+  return handle
 }
 
 const TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/
@@ -461,7 +581,7 @@ const bad = (error, field = null) => ({ error, field })
 
 // Checks a ticket as sent by the page. Returns { ticket } (only the known fields, cleaned) or
 // { error, field } with a message to show next to that field: 'choice:<group>', 'field:<id>',
-// 'message', 'name', 'email' or 'phone'.
+// 'message', 'signed', 'name', 'email', 'phone' or 'instagram'.
 export const validateTicket = (body, { now = Date.now() } = {}) => {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return bad('Bad request')
   const type = ticketType(body.type)
@@ -495,7 +615,9 @@ export const validateTicket = (body, { now = Date.now() } = {}) => {
       if (!picked.includes(id)) picked.push(id)
     }
     if (group.kind === 'radio' && picked.length > 1) return bad('Pick just one.', `choice:${group.id}`)
-    if (group.required && !picked.length) return bad(`Pick one for “${group.legend}”.`, `choice:${group.id}`)
+    if (group.required && !picked.length) {
+      return bad(`${group.kind === 'checkbox' ? 'Tick at least one' : 'Pick one'} for “${group.legend}”.`, `choice:${group.id}`)
+    }
     choices[group.id] = picked
     ticked += picked.length
   }
@@ -512,11 +634,20 @@ export const validateTicket = (body, { now = Date.now() } = {}) => {
   let name = null
   let email = null
   let phone = null
+  let instagram = null
   if (signed) {
     name = cleanLine(body.name, LIMITS.name)
     if (!name) return bad(type.contact.required ? 'Add your name.' : 'Add your name, or leave it unsigned.', 'name')
-    email = cleanText(body.email, LIMITS.email)
-    if (!isEmail(email)) return bad('Add an email address I can reply to, like you@example.com.', 'email')
+    email = cleanText(body.email, LIMITS.email) || null
+    if (type.contact.instagram) {
+      const raw = cleanText(body.instagram, LIMITS.instagram + 1)
+      if (raw) {
+        instagram = instagramHandle(raw)
+        if (!instagram) return bad('Add an Instagram handle like @your.handle: letters, numbers, dots and underscores.', 'instagram')
+      }
+      if (!email && !instagram) return bad('Add an email address or your Instagram handle so I can reach you.', 'email')
+    }
+    if ((email || !instagram) && !isEmail(email)) return bad('Add an email address I can reply to, like you@example.com.', 'email')
     if (type.contact.phone !== 'none') {
       phone = cleanLine(body.phone, LIMITS.phone) || null
       if (phone === null && type.contact.phone === 'required') return bad('Add a callback number.', 'phone')
@@ -524,7 +655,7 @@ export const validateTicket = (body, { now = Date.now() } = {}) => {
     }
   }
 
-  return { ticket: { type: type.id, choices, fields, message, signed, name, email, phone } }
+  return { ticket: { type: type.id, choices, fields, message, signed, name, email, phone, instagram } }
 }
 
 // The notes for what's ticked (e.g. "CLT forever 💚" for Charlotte locals)
@@ -542,6 +673,7 @@ export const ticketMetadata = (ticket, { id, at }) => {
     at,
     signed: ticket.signed,
     hasPhone: Boolean(ticket.phone),
+    hasInstagram: Boolean(ticket.instagram),
     ticks: Object.entries(ticket.choices).flatMap(([group, ids]) => ids.map(o => `${group}:${o}`)),
     words: ticket.message.length
   }

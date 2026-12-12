@@ -63,7 +63,7 @@
             </p>
             <header class="sheet__head">
               <h2 id="sheet-title"><span aria-hidden="true">{{ emojiFor(type) }}</span> {{ type.pad }}</h2>
-              <p class="sheet__tagline">{{ type.tagline }}</p>
+              <p class="sheet__tagline"><TermText :text="type.tagline" /></p>
               <p v-if="type.seasonal && season" class="sheet__tagline">This season: {{ season.name }}</p>
             </header>
 
@@ -176,13 +176,13 @@
                 <p v-if="fieldError('name')" id="err-name" class="field-error">{{ error.text }}</p>
               </div>
               <div class="field">
-                <label for="ticket-email">Reply to (email)</label>
+                <label for="ticket-email">{{ type.contact.instagram ? 'Email (or give your Instagram below)' : 'Reply to (email)' }}</label>
                 <input
                   id="ticket-email"
                   v-model="email"
                   type="email"
                   autocomplete="email"
-                  required
+                  :required="!type.contact.instagram"
                   :maxlength="LIMITS.email"
                   :aria-invalid="fieldError('email') ? 'true' : undefined"
                   :aria-describedby="fieldError('email') ? 'err-email' : undefined"
@@ -202,6 +202,22 @@
                   :aria-describedby="fieldError('phone') ? 'err-phone' : undefined"
                 />
                 <p v-if="fieldError('phone')" id="err-phone" class="field-error">{{ error.text }}</p>
+              </div>
+              <div v-if="type.contact.instagram" class="field">
+                <label for="ticket-instagram">Instagram handle (optional if you gave an email)</label>
+                <input
+                  id="ticket-instagram"
+                  v-model="instagram"
+                  type="text"
+                  autocomplete="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  placeholder="@your.handle"
+                  :maxlength="LIMITS.instagram"
+                  :aria-invalid="fieldError('instagram') ? 'true' : undefined"
+                  :aria-describedby="fieldError('instagram') ? 'err-instagram' : undefined"
+                />
+                <p v-if="fieldError('instagram')" id="err-instagram" class="field-error">{{ error.text }}</p>
               </div>
             </div>
 
@@ -225,7 +241,7 @@
             </dl>
             <p v-for="note in sent.notes" :key="note" class="note"><TermText :text="note" /></p>
             <p>
-              Thanks! I read every one.<template v-if="sent.invited"> A calendar invite is on its way to {{ sent.email }}, and I'll confirm or suggest another time.</template><template v-else-if="sent.email"> I'll write back to {{ sent.email }} when I can.</template>
+              Thanks! I read every one.<template v-if="sent.invited"> A calendar invite is on its way to {{ sent.email }}, and I'll confirm or suggest another time.</template><template v-else-if="sent.email"> I'll write back to {{ sent.email }} when I can.</template><template v-else-if="sent.instagram"> I'll reach out on Instagram at @{{ sent.instagram }}.</template>
             </p>
             <button type="button" class="tear" @click="another">Write another</button>
           </div>
@@ -269,6 +285,7 @@ const signed = ref(false)
 const name = ref('')
 const email = ref('')
 const phone = ref('')
+const instagram = ref('')
 const error = ref(null) // { text, field }
 const sent = ref(null)
 const announcement = ref('')
@@ -288,6 +305,8 @@ const GRADIENTS = {
   ask: 'from-sky-400 to-indigo-500',
   brunch: 'from-amber-500 to-orange-600',
   sidequest: 'from-emerald-400 to-teal-500',
+  community: 'from-teal-400 to-emerald-500',
+  ugc: 'from-fuchsia-400 to-pink-500',
   holiday: 'from-red-500 to-green-600' // until today's theme is known (it's picked in the browser)
 }
 
@@ -304,7 +323,7 @@ const isSigned = computed(() => Boolean(type.value?.contact.required) || signed.
 const fieldError = field => error.value?.field === field
 
 const hint = group =>
-  group.kind === 'checkbox' ? 'Tick any that apply.' : group.required ? 'Pick one.' : 'Pick one (optional).'
+  group.kind === 'checkbox' ? (group.required ? 'Tick at least one.' : 'Tick any that apply.') : group.required ? 'Pick one.' : 'Pick one (optional).'
 
 // A radio keeps one pick; a checkbox adds or takes away its own
 const tick = (group, id, on) => {
@@ -406,7 +425,8 @@ const send = async () => {
     signed: isSigned.value,
     name: name.value,
     email: email.value,
-    phone: phone.value
+    phone: phone.value,
+    ...(type.value.contact.instagram && { instagram: instagram.value })
   }
   const checked = validateTicket(body)
   if (!checked.ticket) {
@@ -428,6 +448,7 @@ const send = async () => {
       notes: tickedNotes(type.value, checked.ticket.choices),
       name: checked.ticket.name,
       email: checked.ticket.email,
+      instagram: checked.ticket.instagram,
       invited: reply.invited === true
     }
     stage.value = 'sent'
@@ -436,7 +457,7 @@ const send = async () => {
     await tearing
     stage.value = 'writing'
     announcement.value = ''
-    const field = typeof err.field === 'string' && /^(?:choice:[a-z0-9-]+|field:[a-z0-9-]+|message|signed|name|email|phone)$/.test(err.field) ? err.field : null
+    const field = typeof err.field === 'string' && /^(?:choice:[a-z0-9-]+|field:[a-z0-9-]+|message|signed|name|email|phone|instagram)$/.test(err.field) ? err.field : null
     error.value = { text: err.message || 'Something went wrong.', field }
     if (field) focusField(field)
   }
@@ -503,6 +524,8 @@ h1[tabindex='-1']:focus {
 .paper-ice { --paper: #ecfeff; --accent: #155e75; }
 .paper-latte { --paper: #f5ebe0; --accent: #7c2d12; }
 .paper-moss { --paper: #ecfccb; --accent: #3f6212; }
+.paper-teal { --paper: #ccfbf1; --accent: #115e59; }
+.paper-blush { --paper: #fce7f3; --accent: #9d174d; }
 
 /* The notepad: a binding at the top, sheets stacked under the one being written */
 .desk {
