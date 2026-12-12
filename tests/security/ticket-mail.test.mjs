@@ -204,3 +204,11 @@ test('Resend gets the message as JSON with the key in the header', async () => {
   const refused = async () => new Response('{}', { status: 422 })
   assert.equal(await resendMailer({ apiKey: 'k', from: 'x', fetchImpl: refused })(toOwner), false)
 })
+
+test('with no TICKETS_TO, tickets go to the site owner from config.toml', async () => {
+  const { ownerEmails } = await import('../../netlify/lib/owners.mjs')
+  const source = (await import('node:fs')).readFileSync(new URL('../../netlify/functions/tickets.mjs', import.meta.url), 'utf8')
+  assert.match(source, /owner: process\.env\.TICKETS_TO \|\| ownerEmails\(\)\[0\] \|\| ''/)
+  assert.ok(ownerEmails().length >= 1)
+  assert.ok(ownerEmails().every(e => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(e)))
+})

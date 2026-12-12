@@ -1,10 +1,10 @@
 // Emails for support tickets (netlify/functions/tickets.mjs): every ticket goes to the owner's
-// inbox (TICKETS_TO), and a ticket that's an event (a sidequest, with a date and times) also comes
+// inbox (TICKETS_TO, or the site owner's address from config.toml), and a ticket that's an event (a sidequest, with a date and times) also comes
 // with a calendar invite (an .ics file, RFC 5545), sent to the owner and to the visitor who
 // proposed it.
 //
 // Mail is sent through Resend's HTTP API (https://resend.com/docs/api-reference/emails/send-email)
-// when RESEND_API_KEY and TICKETS_TO are set; without them nothing is sent and the ticket is still
+// when RESEND_API_KEY is set; without it nothing is sent and the ticket is still
 // stored. The sender (TICKETS_FROM) must be on a domain verified in Resend.
 //
 // Everything a visitor wrote is plain text here: escaped for HTML in the email body, escaped and

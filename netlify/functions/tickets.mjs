@@ -7,7 +7,7 @@
 // signed, and a sidequest's date and times) so a list can be read without opening every ticket;
 // names, addresses and words stay in the ticket itself.
 //
-// Once saved, it's emailed to the owner (TICKETS_TO), and a sidequest's calendar invite goes to the
+// Once saved, it's emailed to the owner (TICKETS_TO, or the site owner's address in config.toml), and a sidequest's calendar invite goes to the
 // owner and to the visitor (netlify/lib/ticketMail.mjs, through Resend). Invites to any one visitor
 // address are capped at INVITE_LIMIT a day, so the form can't be used to mail strangers. Mail that
 // fails doesn't lose the ticket: the reply says what was sent ({ emailed, invited }).
@@ -21,6 +21,7 @@ import { getStore } from '@netlify/blobs'
 import { ticketMetadata, validateTicket } from '../../utils/tickets.mjs'
 import { visitorNet } from './kudos.mjs'
 import { isEvent, resendMailer, ticketEmails } from '../lib/ticketMail.mjs'
+import { ownerEmails } from '../lib/owners.mjs'
 
 const MAX_BODY = 8 * 1024
 export const DAILY_LIMIT = 10
@@ -100,7 +101,8 @@ export default async (req, context) =>
     ip: context?.ip ?? '',
     secret: process.env.GITHUB_CLIENT_SECRET ?? '',
     origins: [process.env.URL, process.env.DEPLOY_URL, process.env.DEPLOY_PRIME_URL].filter(Boolean).map(u => new URL(u).origin),
-    owner: process.env.TICKETS_TO ?? '',
+    // TICKETS_TO, else the site owner's address (config.toml [access.github], via access.mjs)
+    owner: process.env.TICKETS_TO || ownerEmails()[0] || '',
     mailer: process.env.RESEND_API_KEY
       ? resendMailer({ apiKey: process.env.RESEND_API_KEY, from: process.env.TICKETS_FROM || 'Support Tickets <tickets@hanselwei.dev>' })
       : null

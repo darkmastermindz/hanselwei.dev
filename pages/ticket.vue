@@ -140,10 +140,19 @@
             </div>
 
             <p v-if="type.contact.required" class="sign">Your details, so I can reach you</p>
-            <label v-else class="box sign">
-              <input v-model="signed" type="checkbox" />
-              <span>Sign it, so I can write back</span>
-            </label>
+            <template v-else>
+              <label class="box sign">
+                <input
+                  id="ticket-signed"
+                  v-model="signed"
+                  type="checkbox"
+                  :aria-invalid="fieldError('signed') ? 'true' : undefined"
+                  :aria-describedby="fieldError('signed') ? 'err-signed' : undefined"
+                />
+                <span>Sign it, so I can write back</span>
+              </label>
+              <p v-if="fieldError('signed')" id="err-signed" class="field-error">{{ error.text }}</p>
+            </template>
 
             <div v-if="isSigned" class="signature">
               <div class="field">
@@ -270,6 +279,7 @@ const GRADIENTS = {
   bug: 'from-red-400 to-pink-400',
   feature: 'from-purple-400 to-pink-400',
   compliment: 'from-indigo-400 to-purple-400',
+  ask: 'from-sky-400 to-indigo-500',
   brunch: 'from-amber-500 to-orange-600',
   sidequest: 'from-emerald-400 to-teal-500'
 }
@@ -285,6 +295,8 @@ const hint = group =>
 const tick = (group, id, on) => {
   const now = ticks.value[group.id] ?? []
   ticks.value = { ...ticks.value, [group.id]: group.kind === 'radio' ? (on ? [id] : now) : on ? [...now, id] : now.filter(x => x !== id) }
+  // An answer by email needs a name and an address: open the signature for it
+  if (on && group.options.find(o => o.id === id)?.needsContact) signed.value = true
 }
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -409,7 +421,7 @@ const send = async () => {
     await tearing
     stage.value = 'writing'
     announcement.value = ''
-    const field = typeof err.field === 'string' && /^(?:choice:[a-z0-9-]+|field:[a-z0-9-]+|message|name|email|phone)$/.test(err.field) ? err.field : null
+    const field = typeof err.field === 'string' && /^(?:choice:[a-z0-9-]+|field:[a-z0-9-]+|message|signed|name|email|phone)$/.test(err.field) ? err.field : null
     error.value = { text: err.message || 'Something went wrong.', field }
     if (field) focusField(field)
   }
@@ -472,6 +484,7 @@ h1[tabindex='-1']:focus {
 .paper-peach { --paper: #ffedd5; --accent: #9a3412; }
 .paper-lilac { --paper: #ede9fe; --accent: #5b21b6; }
 .paper-sky { --paper: #e0f2fe; --accent: #075985; }
+.paper-ice { --paper: #ecfeff; --accent: #155e75; }
 .paper-latte { --paper: #f5ebe0; --accent: #7c2d12; }
 .paper-moss { --paper: #ecfccb; --accent: #3f6212; }
 

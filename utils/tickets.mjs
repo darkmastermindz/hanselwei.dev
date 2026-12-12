@@ -6,7 +6,8 @@
 //
 // A pad:
 //   choices  tick-box groups: { id, kind: 'radio' | 'checkbox', legend, required?, options }
-//            an option is { id, label, note? }: a note shows on the sheet while it's ticked
+//            an option is { id, label, note?, needsContact? }: a note shows on the sheet while it's
+//            ticked; ticking a needsContact option means the sheet must be signed
 //   fields   blanks to fill in: { id, label, input: 'text' | 'date' | 'time' | 'select', max?, options? }
 //            (all required)
 //   contact  { required: name and email must be given, phone: 'none' | 'optional' | 'required' }
@@ -238,6 +239,41 @@ export const TICKET_TYPES = [
     message: { label: 'Citation', placeholder: 'For being the kind of person who…', required: false }
   },
   {
+    id: 'ask',
+    label: 'Ask Me Anything',
+    emoji: '🎤',
+    pad: 'Ask Me Anything',
+    tagline: 'No question too big, too small, or too weird.',
+    paper: 'ice',
+    choices: [
+      {
+        id: 'about',
+        kind: 'checkbox',
+        legend: "It's about",
+        options: [
+          { id: 'career', label: 'Code and career' },
+          { id: 'outdoors', label: 'Climbing, hiking and running' },
+          { id: 'making', label: 'Making things' },
+          { id: 'coffee', label: 'Coffee and food' },
+          { id: 'random', label: 'Something random' }
+        ]
+      },
+      {
+        id: 'answer',
+        kind: 'radio',
+        legend: 'Answer it',
+        required: true,
+        options: [
+          { id: 'reply', label: 'Just to me, by email', needsContact: true },
+          { id: 'feed', label: 'Out loud, on the Curiosity Feed' },
+          { id: 'either', label: 'Either is fine' }
+        ]
+      }
+    ],
+    contact: NO_CONTACT,
+    message: { label: 'Your question', placeholder: 'What is the one thing you wish you had learned sooner?', required: true }
+  },
+  {
     id: 'brunch',
     label: 'Grab Brunch or Coffee',
     emoji: '☕',
@@ -432,8 +468,10 @@ export const validateTicket = (body, { now = Date.now() } = {}) => {
     return bad(type.message.required ? 'Write a few words on the lines.' : 'Tick a box or write a few words.', 'message')
   }
 
-  // Unsigned unless the visitor really asked to sign it (or the pad needs a name to reply to)
+  // Unsigned unless the visitor really asked to sign it (or the pad, or a tick, needs a name to reply to)
   const signed = type.contact.required || body.signed === true
+  const needsContact = type.choices.some(g => g.options.some(o => o.needsContact && choices[g.id].includes(o.id)))
+  if (needsContact && !signed) return bad('To get an answer by email, sign it with your name and email.', 'signed')
   let name = null
   let email = null
   let phone = null

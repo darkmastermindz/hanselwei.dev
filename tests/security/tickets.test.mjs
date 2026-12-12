@@ -247,3 +247,14 @@ test('metadata is only made from a checked ticket', () => {
   const { ticket } = validateTicket(GOOD)
   assert.deepEqual(Object.keys(ticketMetadata(ticket, { id: 'x', at: 'now' })).sort(), ['at', 'hasPhone', 'id', 'pad', 'signed', 'ticks', 'type', 'words'])
 })
+
+test('ask me anything: pick how to answer, and an answer by email needs a signature', () => {
+  const ask = { type: 'ask', choices: { about: ['career'], answer: ['feed'] }, message: 'Tabs or spaces?' }
+  assert.equal(validateTicket(ask).ticket.signed, false)
+  assert.equal(validateTicket({ ...ask, choices: { about: ['career'] } }).field, 'choice:answer')
+  assert.equal(validateTicket({ ...ask, message: '' }).field, 'message')
+  const reply = { ...ask, choices: { answer: ['reply'] } }
+  for (const signed of [false, undefined, 'true', 1]) assert.equal(validateTicket({ ...reply, signed, name: 'Ada', email: 'ada@example.com' }).field, 'signed', String(signed))
+  assert.equal(validateTicket({ ...reply, signed: true, name: 'Ada', email: 'nope' }).field, 'email')
+  assert.equal(validateTicket({ ...reply, signed: true, name: 'Ada', email: 'ada@example.com' }).ticket.email, 'ada@example.com')
+})

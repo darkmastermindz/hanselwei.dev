@@ -18,12 +18,16 @@ pad added there shows up and is accepted in one place.
 | 🐛 Report a Bug | Bug Sighting Report | How bad is it? · Spotted on · Using a | required | optional |
 | ✨ Request Feature | Wish List | It's about · How soon? | or a tick | optional |
 | ⭐ Give Compliment | Certificate of Awesome | Awarded for · Level | or a tick | optional |
+| 🎤 Ask Me Anything | Ask Me Anything | It's about · Answer it (required: by email, on the Curiosity Feed, or either) | required | optional; required for an answer by email |
 | ☕ Grab Brunch or Coffee | Brunch & Coffee Pass | Make it (required) · Good times for me · Where | or a tick | name + email, phone optional |
 | 🗺️ Propose a Sidequest | Sidequest Proposal | Meeting (required) · Remind us (required) · Bring | required | name + email + callback number |
 
 - **Charlotte locals**: ticking "Charlotte local only" on the brunch pad shows **CLT forever 💚**
   under it (and on the stub). An option's `note` is shown while it's ticked, announced politely,
   and its terms are marked from the glossary (`clt` in `data/glossary.js`).
+- **Ask Me Anything**: the question is required, and so is how to answer it. Choosing "Just to me,
+  by email" (an option with `needsContact`) ticks "Sign it" for the visitor; sending it unsigned
+  is refused with an error on that box.
 - **Sidequest**: every blank of a calendar invite is required: quest name, date (today to a year
   ahead), start and end time (end after start), time zone (from `TIME_ZONES`), and location (an
   address, a place or a video call link), plus how you're meeting, a reminder, the plan, and your
@@ -85,7 +89,8 @@ checks every pad has one, at least two tick-box groups, and text that keeps 4.5:
 
 Once a ticket is saved, it's emailed:
 
-- **Every ticket** goes to the owner's inbox (`TICKETS_TO`), with every blank and tick, the
+- **Every ticket** goes to the owner's inbox: `TICKETS_TO`, or else the site owner's address from
+  `config.toml` (`[access.github]`, the same one that signs in), with every blank and tick, the
   message, and Reply-To set to the visitor when they signed it.
 - **Events** (a sidequest: it has a date, start, end and time zone) also carry a calendar invite,
   `sidequest.ics` (`METHOD:REQUEST`), sent to **both** the owner and the visitor. The owner is the
@@ -106,10 +111,11 @@ Mail goes through [Resend](https://resend.com):
 2. Create an API key that can send email.
 3. In Netlify, Site configuration, Environment variables, add:
    - `RESEND_API_KEY`: the key (mark it secret)
-   - `TICKETS_TO`: the inbox address tickets go to
+   - `TICKETS_TO` (optional): another inbox for tickets; by default they go to the site owner's
+     address in `config.toml`
    - `TICKETS_FROM` (optional): the sender, default `Support Tickets <tickets@hanselwei.dev>`;
      it must be on the verified domain
-4. Redeploy. Without `RESEND_API_KEY` or `TICKETS_TO`, tickets are stored but not emailed.
+4. Redeploy. Without `RESEND_API_KEY`, tickets are stored but not emailed.
 
 Read them with the Netlify CLI, e.g. `netlify blobs:list tickets --prefix tickets/sidequest/` and
 `netlify blobs:get tickets tickets/sidequest/<day>/<id>`, or with `store.list({ prefix })` and
