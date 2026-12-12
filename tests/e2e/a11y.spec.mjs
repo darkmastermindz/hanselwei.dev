@@ -177,28 +177,31 @@ test.describe('Support tickets', () => {
     })
   }
 
-  test('every pad, picked from the keyboard, has none', async ({ page }) => {
+  test('every ticket card opens its notepad from the keyboard, Back returns, and all have none', async ({ page }) => {
     await open(page, '/ticket')
-    await expect(page.getByText('Pick a notepad above to start writing.')).toBeVisible()
-    const pads = page.getByRole('group', { name: 'Pick a notepad' }).getByRole('radio')
-    await pads.first().focus()
-    await page.keyboard.press('Space')
-    const count = await pads.count()
-    expect(count).toBe(8)
-    for (let i = 0; i < count; i++) {
-      if (i) await page.keyboard.press('ArrowRight')
-      const radio = pads.nth(i)
-      await expect(radio).toBeChecked()
-      await expect(page).toHaveURL(new RegExp(`type=${await radio.getAttribute('value')}`))
-      await settled(page)
+    await expect(page.getByRole('heading', { level: 1, name: 'Support Tickets' })).toBeVisible()
+    const cards = page.locator('button.pick-card')
+    await expect(cards).toHaveCount(8)
+    await check(page, 'the ticket cards')
+    for (let i = 0; i < 8; i++) {
+      const card = cards.nth(i)
+      const label = (await card.textContent()).trim().replace(/^\S+\s+/u, '')
+      await card.focus()
+      await page.keyboard.press('Enter')
+      await expect(page.getByRole('heading', { level: 1, name: label })).toBeFocused()
+      await expect(page).toHaveURL(/type=/)
       await expect(page.getByRole('form')).toBeVisible()
-      await check(page, `the ${await radio.getAttribute('value')} pad`)
+      await settled(page)
+      await check(page, `the ${label} notepad`)
+      await page.getByRole('button', { name: 'Back', exact: true }).click()
+      await expect(page.getByRole('heading', { level: 1, name: 'Support Tickets' })).toBeFocused()
+      await expect(page).not.toHaveURL(/type=/)
     }
   })
 
   test('a sheet with errors, then signed, has none, and errors move focus to the field', async ({ page }) => {
     await open(page, '/ticket?type=bug')
-    await expect(page.getByRole('radio', { name: /Report a bug/ })).toBeChecked()
+    await expect(page.getByRole('heading', { level: 1, name: 'Report a Bug' })).toBeVisible()
     await page.getByRole('button', { name: 'Tear off and send' }).click()
     const message = page.getByRole('textbox', { name: 'What happened?' })
     await expect(message).toBeFocused()
@@ -251,9 +254,10 @@ test.describe('Support tickets', () => {
 
   test('an unknown pad in the address is shown as text, and none is picked', async ({ page }) => {
     await open(page, '/ticket?type=%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E')
-    await expect(page.getByRole('status').filter({ hasText: 'pad, so pick one' })).toContainText('<img src=x onerror=alert(1)>')
+    await expect(page.getByRole('status').filter({ hasText: 'ticket, so please pick one' })).toContainText('<img src=x onerror=alert(1)>')
     await expect(page.locator('main img')).toHaveCount(0)
-    for (const radio of await page.getByRole('group', { name: 'Pick a notepad' }).getByRole('radio').all()) await expect(radio).not.toBeChecked()
+    await expect(page.locator('button.pick-card')).toHaveCount(8)
+    await expect(page.getByRole('form')).toHaveCount(0)
     await check(page, 'an unknown pad')
   })
 

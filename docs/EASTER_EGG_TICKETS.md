@@ -12,14 +12,14 @@ pad added there shows up and is accepted in one place.
 
 | Pad | Title | Tick boxes | Words | Contact |
 | --- | --- | --- | --- | --- |
-| 🤗 Send a hug | Hug Voucher | This hug is for · Hug size | or a tick | optional |
-| 📝 Leave a note | While You Were Out | They… · About | or a tick | optional |
-| 🙏 Say thank you | Official Thank-You Slip | Thanks for · Delivered with | or a tick | optional |
-| 🐛 Report a bug | Bug Sighting Report | How bad is it? · Spotted on · Using a | required | optional |
-| ✨ Request a feature | Wish List | It's about · How soon? | or a tick | optional |
-| ⭐ Give a compliment | Certificate of Awesome | Awarded for · Level | or a tick | optional |
-| ☕ Get brunch or coffee | Brunch & Coffee Pass | Make it (required) · Good times for me · Where | or a tick | name + email, phone optional |
-| 🗺️ Propose a sidequest | Sidequest Proposal | Meeting (required) · Remind us (required) · Bring | required | name + email + callback number |
+| 🤗 Send a Hug | Hug Voucher | This hug is for · Hug size | or a tick | optional |
+| 📝 Leave a Note | While You Were Out | They… · About | or a tick | optional |
+| 🙏 Say Thank You | Official Thank-You Slip | Thanks for · Delivered with | or a tick | optional |
+| 🐛 Report a Bug | Bug Sighting Report | How bad is it? · Spotted on · Using a | required | optional |
+| ✨ Request Feature | Wish List | It's about · How soon? | or a tick | optional |
+| ⭐ Give Compliment | Certificate of Awesome | Awarded for · Level | or a tick | optional |
+| ☕ Grab Brunch or Coffee | Brunch & Coffee Pass | Make it (required) · Good times for me · Where | or a tick | name + email, phone optional |
+| 🗺️ Propose a Sidequest | Sidequest Proposal | Meeting (required) · Remind us (required) · Bring | required | name + email + callback number |
 
 - **Charlotte locals**: ticking "Charlotte local only" on the brunch pad shows **CLT forever 💚**
   under it (and on the stub). An option's `note` is shown while it's ticked, announced politely,
@@ -38,10 +38,12 @@ checks every pad has one, at least two tick-box groups, and text that keeps 4.5:
 
 ## How it works
 
-- **Choosing a pad**: the pads are a radio group ("Pick a notepad"), so arrow keys move between
-  them. Picking one flips the sheet over the binding and sets `?type=<id>` in the address;
-  `/ticket?type=hug` opens that pad. An unknown `type` is shown back as plain text and nothing is
-  picked. Switching pads keeps what was written, and clears the boxes (each pad has its own).
+- **Look**: the page keeps its original theme: the slate-to-purple gradient, the gradient
+  "Support Tickets" title, and a coloured gradient card per ticket (`GRADIENTS` in
+  `pages/ticket.vue`). Only the writing step is a notepad.
+- **Choosing a ticket**: the cards are buttons. One opens that ticket's notepad (and sets
+  `?type=<id>`; `/ticket?type=hug` opens it directly); Back returns to the cards. Focus moves to the
+  new heading each way. An unknown `type` is shown back as plain text and the cards stay.
 - **Writing**: fill in any blanks, tick boxes, write on the lines, and optionally "Sign it, so I
   can write back" (then a name and an email address are needed). Pads that need to reach you
   (brunch, sidequest) ask for your details without the box.
@@ -56,7 +58,7 @@ checks every pad has one, at least two tick-box groups, and text that keeps 4.5:
 - Errors: `aria-invalid` and `aria-describedby` on the field, focus moves to it; errors from the
   server that aren't about one field are a `role="alert"`.
 - A `role="status"` line says which pad is open, that the sheet is being torn off, and when it's received.
-- Emoji are `aria-hidden`; the picked pad shows a tick and an outline, not just colour.
+- Emoji are `aria-hidden`. White card labels have a soft text shadow to help them stand out on the lighter gradients.
 - `tests/e2e/a11y.spec.mjs` runs axe (WCAG 2.1 A and AA) on the page, on every pad (picked from the
   keyboard), on a sheet with errors, a signed sheet, a refused ticket and the sent stub.
 

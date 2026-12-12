@@ -29,7 +29,7 @@ const NO_CONTACT = { required: false, phone: 'none' }
 export const TICKET_TYPES = [
   {
     id: 'hug',
-    label: 'Send a hug',
+    label: 'Send a Hug',
     emoji: '🤗',
     pad: 'Hug Voucher',
     tagline: 'Good for one (1) hug. No expiry.',
@@ -62,7 +62,7 @@ export const TICKET_TYPES = [
   },
   {
     id: 'note',
-    label: 'Leave a note',
+    label: 'Leave a Note',
     emoji: '📝',
     pad: 'While You Were Out',
     tagline: 'Someone stopped by. Here is what they said.',
@@ -95,7 +95,7 @@ export const TICKET_TYPES = [
   },
   {
     id: 'thank-you',
-    label: 'Say thank you',
+    label: 'Say Thank You',
     emoji: '🙏',
     pad: 'Official Thank-You Slip',
     tagline: 'Gratitude, filed in triplicate.',
@@ -128,7 +128,7 @@ export const TICKET_TYPES = [
   },
   {
     id: 'bug',
-    label: 'Report a bug',
+    label: 'Report a Bug',
     emoji: '🐛',
     pad: 'Bug Sighting Report',
     tagline: 'Please describe the critter as best you can.',
@@ -173,7 +173,7 @@ export const TICKET_TYPES = [
   },
   {
     id: 'feature',
-    label: 'Request a feature',
+    label: 'Request Feature',
     emoji: '✨',
     pad: 'Wish List',
     tagline: 'Wishes granted on a best-effort basis.',
@@ -206,7 +206,7 @@ export const TICKET_TYPES = [
   },
   {
     id: 'compliment',
-    label: 'Give a compliment',
+    label: 'Give Compliment',
     emoji: '⭐',
     pad: 'Certificate of Awesome',
     tagline: 'Presented for outstanding achievement in:',
@@ -239,7 +239,7 @@ export const TICKET_TYPES = [
   },
   {
     id: 'brunch',
-    label: 'Get brunch or coffee',
+    label: 'Grab Brunch or Coffee',
     emoji: '☕',
     pad: 'Brunch & Coffee Pass',
     tagline: 'Redeemable for one (1) table and good conversation.',
@@ -283,7 +283,7 @@ export const TICKET_TYPES = [
   },
   {
     id: 'sidequest',
-    label: 'Propose a sidequest',
+    label: 'Propose a Sidequest',
     emoji: '🗺️',
     pad: 'Sidequest Proposal',
     tagline: 'Fill in every blank, like a calendar invite. Adventure pending approval.',

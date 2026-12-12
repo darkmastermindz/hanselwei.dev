@@ -1,38 +1,54 @@
 <template>
-  <main class="page ticket-page">
-    <NuxtLink to="/" class="back">← Home</NuxtLink>
-    <h1>Support tickets</h1>
-    <p class="intro">
-      Pick a notepad, fill in a sheet, and tear it off. It lands on my desk, signed or not.
-    </p>
+  <main class="ticket-page min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center p-4">
+    <div class="w-full max-w-2xl">
+      <!-- Type selection -->
+      <div v-if="!type" class="animate-fadeIn">
+        <div class="text-center mb-12">
+          <h1 ref="pickHeading" tabindex="-1" class="text-5xl font-bold mb-2 bg-gradient-to-r from-pink-400 via-purple-400 to-cyan-400 bg-clip-text text-transparent">
+            Support Tickets
+          </h1>
+          <p class="text-slate-300 text-lg">Choose what you'd like to send</p>
+        </div>
 
-    <fieldset class="pads">
-      <legend>Pick a notepad</legend>
-      <div class="pads__grid">
-        <label v-for="type in TICKET_TYPES" :key="type.id" class="mini" :class="[`paper-${type.paper}`, { 'mini--picked': type.id === typeId }]">
-          <input v-model="typeId" class="sr-only" type="radio" name="ticket-type" :value="type.id" :disabled="stage === 'tearing'" />
-          <span class="mini__emoji" aria-hidden="true">{{ type.emoji }}</span>
-          <span class="mini__label">{{ type.label }}</span>
-          <span class="mini__pad">{{ type.pad }}</span>
-          <span v-if="type.id === typeId" class="mini__tick" aria-hidden="true">✓</span>
-        </label>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+          <button
+            v-for="t in TICKET_TYPES"
+            :key="t.id"
+            type="button"
+            class="pick-card group relative overflow-hidden rounded-xl p-6 transition-all duration-300 hover:scale-105 active:scale-95"
+            :class="`bg-gradient-to-br ${GRADIENTS[t.id]} shadow-lg hover:shadow-2xl`"
+            @click="pick(t.id)"
+          >
+            <span class="relative z-10 block">
+              <span class="block text-5xl mb-3" aria-hidden="true">{{ t.emoji }}</span>
+              <span class="pick-card__label block text-white font-bold text-lg">{{ t.label }}</span>
+            </span>
+            <span class="absolute inset-0 opacity-0 group-hover:opacity-20 bg-white transition-opacity duration-300" aria-hidden="true"></span>
+          </button>
+        </div>
+
+        <div class="text-center text-slate-400 text-sm">
+          <p>Each one is a little notepad: tick some boxes, write a few words, and tear it off.</p>
+          <p v-if="unknownType" class="text-red-300 mt-2" role="status">There's no “{{ unknownType }}” ticket, so please pick one.</p>
+        </div>
       </div>
-    </fieldset>
-    <p v-if="unknownType" class="hint" role="status">There's no “{{ unknownType }}” pad, so pick one of these.</p>
 
-    <section class="desk" aria-label="Notepad">
-      <div class="pad" :class="type ? `paper-${type.paper}` : 'paper-blank'">
-        <div class="pad__binding" aria-hidden="true"></div>
+      <!-- The notepad for the picked ticket -->
+      <div v-else class="animate-fadeIn">
+        <div class="text-center mb-8">
+          <div class="text-6xl mb-4" aria-hidden="true">{{ type.emoji }}</div>
+          <h1 ref="padHeading" tabindex="-1" class="text-3xl font-bold text-white mb-2">{{ type.label }}</h1>
+          <p class="text-slate-300">Share what's on your mind</p>
+        </div>
 
-        <Transition name="flip" mode="out-in" @after-enter="entered">
-          <!-- A blank sheet until a pad is picked -->
-          <div v-if="!type" key="blank" class="sheet sheet--blank">
-            <p>Pick a notepad above to start writing.</p>
-          </div>
+        <section class="desk" aria-label="Notepad">
+          <div class="pad" :class="`paper-${type.paper}`">
+            <div class="pad__binding" aria-hidden="true"></div>
 
+            <Transition name="flip" mode="out-in" @after-enter="entered">
           <!-- The sheet being written -->
           <form
-            v-else-if="stage !== 'sent'"
+            v-if="stage !== 'sent'"
             :key="type.id"
             class="sheet"
             :class="{ 'sheet--tearing': stage === 'tearing' }"
@@ -199,8 +215,14 @@
             <button type="button" class="tear" @click="another">Write another</button>
           </div>
         </Transition>
+          </div>
+        </section>
+
+        <button type="button" class="btn btn-ghost w-full mt-6 text-slate-300 hover:bg-slate-700" :disabled="stage === 'tearing'" @click="backToPick">
+          Back
+        </button>
       </div>
-    </section>
+    </div>
 
     <!-- Says what happened for screen readers, as the sheet moves -->
     <p class="sr-only" role="status">{{ announcement }}</p>
@@ -237,6 +259,20 @@ const sent = ref(null)
 const announcement = ref('')
 const today = ref('') // the visitor's own date, for the date picker's earliest day
 const stubHeading = ref(null)
+const pickHeading = ref(null)
+const padHeading = ref(null)
+
+// The selection cards' colours, as the page has always had them
+const GRADIENTS = {
+  hug: 'from-pink-400 to-rose-400',
+  note: 'from-blue-400 to-cyan-400',
+  'thank-you': 'from-yellow-400 to-orange-400',
+  bug: 'from-red-400 to-pink-400',
+  feature: 'from-purple-400 to-pink-400',
+  compliment: 'from-indigo-400 to-purple-400',
+  brunch: 'from-amber-500 to-orange-600',
+  sidequest: 'from-emerald-400 to-teal-500'
+}
 
 const type = computed(() => ticketType(typeId.value))
 const isSigned = computed(() => Boolean(type.value?.contact.required) || signed.value)
@@ -278,8 +314,31 @@ watch(typeId, id => {
     stage.value = 'writing'
   }
   if (id && route.query.type !== id) router.replace({ query: { ...route.query, type: id } })
+  if (!id && route.query.type) {
+    const { type: _, ...rest } = route.query
+    router.replace({ query: rest })
+  }
   if (id) announcement.value = `${ticketType(id).pad} pad`
 })
+
+// Picking a ticket opens its notepad; Back returns to the cards. Focus goes to the new heading.
+const pick = async id => {
+  typeId.value = id
+  await nextTick()
+  padHeading.value?.focus()
+}
+
+const backToPick = async () => {
+  const from = typeId.value
+  message.value = ''
+  sent.value = null
+  stage.value = 'writing'
+  typeId.value = null
+  await nextTick()
+  pickHeading.value?.focus()
+  announcement.value = ''
+  if (from) document.querySelectorAll('.pick-card')[TICKET_TYPES.findIndex(t => t.id === from)]?.scrollIntoView({ block: 'nearest' })
+}
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 
@@ -375,30 +434,34 @@ const another = () => {
 </script>
 
 <style scoped>
-.ticket-page {
-  max-width: 46rem;
-  margin: 0 auto;
-  padding: 1rem;
-  color: #ddd;
+/* The selection cards: the site's heading font, and a soft shadow under white text on the light gradients */
+.pick-card__label {
+  font-family: "Nova Mono", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 
-.back {
-  color: #fbbf24;
+.pick-card:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
 }
 
-h1 {
-  font-size: clamp(1.8rem, 7vw, 2.5rem);
-  margin: 1rem 0 0.5rem;
+h1[tabindex='-1']:focus {
+  outline: none;
 }
 
-.intro {
-  margin-bottom: 1.5rem;
-  line-height: 1.6;
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-.hint {
-  color: #fcd34d;
-  margin: -0.5rem 0 1rem;
+.animate-fadeIn {
+  animation: fadeIn 0.5s ease-out;
 }
 
 /* Paper: pastel sheets with dark ink, and an accent dark enough for text on them */
@@ -410,83 +473,6 @@ h1 {
 .paper-sky { --paper: #e0f2fe; --accent: #075985; }
 .paper-latte { --paper: #f5ebe0; --accent: #7c2d12; }
 .paper-moss { --paper: #ecfccb; --accent: #3f6212; }
-.paper-blank { --paper: #f5f5f4; --accent: #44403c; }
-
-/* The pads to pick from */
-.pads {
-  border: 0;
-  margin: 0 0 1.5rem;
-  padding: 0;
-}
-
-.pads legend {
-  font-weight: 700;
-  margin-bottom: 0.75rem;
-}
-
-.pads__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
-  gap: 0.75rem;
-}
-
-.mini {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  padding: 0.9rem 0.75rem 0.75rem;
-  border-radius: 0.35rem;
-  border-top: 0.5rem solid var(--accent);
-  background: var(--paper);
-  color: #1c1917;
-  cursor: pointer;
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.15), 0 4px 0 -1px var(--paper), 0 5px 0 -1px rgba(0, 0, 0, 0.2);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.mini:hover {
-  transform: translateY(-3px) rotate(-1deg);
-}
-
-.mini--picked {
-  transform: translateY(-4px) rotate(-1.5deg);
-  outline: 3px solid #fbbf24;
-  outline-offset: 2px;
-}
-
-/* Keyboard focus on the hidden radio shows on its pad */
-.mini:has(input:focus-visible) {
-  outline: 3px solid #fff;
-  outline-offset: 3px;
-}
-
-.mini__emoji {
-  font-size: 1.6rem;
-}
-
-.mini__label {
-  font-weight: 700;
-}
-
-.mini__pad {
-  font-size: 0.8rem;
-  color: var(--accent);
-}
-
-.mini__tick {
-  position: absolute;
-  top: 0.35rem;
-  right: 0.5rem;
-  display: grid;
-  place-items: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: 50%;
-  background: #1c1917;
-  color: #fbbf24;
-  font-weight: 700;
-}
 
 /* The notepad: a binding at the top, sheets stacked under the one being written */
 .desk {
@@ -537,14 +523,6 @@ h1 {
   border-radius: 0 0 0.5rem 0.5rem;
   transform-origin: top center;
   color-scheme: light; /* paper-white boxes and fields on the pastel sheet */
-}
-
-.sheet--blank {
-  min-height: 14rem;
-  display: grid;
-  place-items: center;
-  text-align: center;
-  font-style: italic;
 }
 
 .sheet__head {
@@ -816,18 +794,19 @@ h1 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mini,
+  .pick-card,
   .tear,
   .flip-enter-active,
   .flip-leave-active {
     transition: none;
   }
 
-  .mini:hover,
-  .mini--picked {
+  .pick-card:hover,
+  .pick-card:active {
     transform: none;
   }
 
+  .animate-fadeIn,
   .sheet--tearing,
   .stamp,
   .note,
