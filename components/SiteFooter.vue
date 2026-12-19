@@ -67,13 +67,13 @@ const buildHref = computed(() => safeUrl(commitUrl(commit)))
 }
 
 .site-footer a {
-  color: #c084fc !important;
+  color: #c084fc;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
 /* !important to match the base rule above, which needs it to win over daisyUI 5's link colour */
 .site-footer a:hover {
-  color: #7cfc00 !important;
+  color: #7cfc00;
 }
 </style>

@@ -191,7 +191,7 @@ const hostname = url => {
 }
 
 .entry__body :deep(a) {
-  color: #c084fc !important;
+  color: #c084fc;
 }
 
 .entry__actions {
