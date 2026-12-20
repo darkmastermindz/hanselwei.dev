@@ -275,10 +275,6 @@ const formatDate = iso =>
   color: #c084fc !important;
 }
 
-:deep(.prose a) {
-  color: #c084fc !important;
-}
-
 .cover {
   width: 100%;
   border-radius: 0.75rem;
