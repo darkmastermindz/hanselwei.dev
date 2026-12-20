@@ -1,4 +1,5 @@
 import { execSync } from 'node:child_process'
+import tailwindcss from '@tailwindcss/vite'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { buildCommit } from './utils/buildCommit.mjs'
@@ -97,13 +98,16 @@ export default defineNuxtConfig({
    ** Global CSS
    */
   css: [
-    'tachyons/css/tachyons.css',
+    // Tachyons, Tailwind CSS 4, daisyUI 5 and Typography, in their cascade layers (through
+    // @tailwindcss/vite below)
+    '~/assets/css/tailwind.css',
     // SwiftUI's spring presets as CSS easings (utils/spring.mjs)
     '~/assets/css/springs.css'
   ],
   // Nuxt 4's CSS minifier (Lightning CSS) stops at old Internet Explorer hacks such as tachyons'
   // `*zoom: 1`; with error recovery it drops them instead (no modern browser reads them anyway)
   vite: {
+    plugins: [tailwindcss()],
     css: {
       lightningcss: { errorRecovery: true }
     }
@@ -121,7 +125,6 @@ export default defineNuxtConfig({
    ** Nuxt.js modules
    */
   modules: [
-    '@nuxtjs/tailwindcss',
     '@pinia/nuxt'
   ]
 });
