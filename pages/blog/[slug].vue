@@ -272,11 +272,7 @@ const formatDate = iso =>
 
 .back,
 .mirror a {
-  color: #c084fc !important;
-}
-
-:deep(.prose a) {
-  color: #c084fc !important;
+  color: #c084fc;
 }
 
 .cover {
