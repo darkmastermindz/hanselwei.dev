@@ -4,7 +4,9 @@ module.exports = {
     extend: {
       typography: {
         // prose-purple's dark-mode link colour (#a855f7) is 4.0:1 on the site's charcoal background,
-        // under AA's 4.5:1; purple-400 is 5.3:1. Used by blog posts and the feed (prose-invert prose-purple).
+        // under AA's 4.5:1; purple-400 is 5.3:1. Blog posts and the feed use prose-invert prose-purple,
+        // but daisyUI's theme sets .prose link colours (#a6adbb) over this, so it only applies where
+        // daisyUI's prose colours don't (#308).
         purple: {
           css: {
             '--tw-prose-invert-links': '#c084fc'
