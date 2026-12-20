@@ -60,5 +60,8 @@
     "smol-toml": "^1.9.1",
     "tailwind-ios-glass": "file:packages/tailwind-ios-glass",
     "uqr": "0.1.3"
+  },
+  "overrides": {
+    "postcss-selector-parser@^6": "^6.1.6"
   }
 }
