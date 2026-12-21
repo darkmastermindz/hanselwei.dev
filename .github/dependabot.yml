@@ -17,4 +17,9 @@ updates:
     directory: "/"
     schedule:
       interval: "daily"
-      
+    ignore:
+      # daisyUI 5 is a Tailwind 4 plugin and generates nothing under the site's Tailwind 3
+      # (@nuxtjs/tailwindcss 6); tests/app/tailwind-plugins.test.mjs catches it. Lift this with
+      # a move to Tailwind 4. (daisyUI 4 still supports Tailwind 3.)
+      - dependency-name: "daisyui"
+        versions: [">=5"]
