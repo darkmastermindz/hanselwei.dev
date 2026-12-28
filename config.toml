@@ -27,7 +27,7 @@ hackathon = ["HackNC2019"]
 first = "text"
 # `tab` is the tab the card opens on: "fact", "hobbies", "skills" or "xp". The tabs always read
 # Fact, Hobbies, Skills, XP. Linked as /#xp (the Bio page does), the card opens on XP whatever this says.
-tab = "hobbies"
+tab = "fact"
 
 [background]
 # The faint topographic lines behind every page (purple-to-green, or the season's colours from

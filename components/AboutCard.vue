@@ -56,7 +56,7 @@
     >
       <!-- type="transition": the bounce/pulse animations are infinite, so never wait on them -->
       <Transition :name="transitionName" mode="out-in" type="transition" @after-enter="transitionName = 'swap'">
-        <figure v-if="view === 'fact' && fact" :key="fact.id" class="fact">
+        <figure v-if="view === 'fact' && fact" :key="fact.id" data-content class="fact">
           <figcaption class="fact__label">
             <span class="fact__emoji">{{ fact.emoji }}</span>
             {{ fact.label }} · {{ fact.type === 'quote' ? 'Motivation' : 'Fun fact' }}
@@ -81,7 +81,7 @@
           </p>
         </figure>
         <!-- No fact yet: the Fact tab points at the coin -->
-        <p v-else-if="view === 'fact'" key="fact-empty" class="fact fact--empty">
+        <p v-else-if="view === 'fact'" key="fact-empty" data-content class="fact fact--empty">
           🪙 <span class="hint__touch">Tap</span><span class="hint__mouse">Click</span> the coin to discover a fun fact about one of my hobbies.
         </p>
         <p v-else-if="view === 'skills'" data-content :key="`skills-${readable}`" :class="['json--skills json-bounce', readable ? 'prose-line' : 'json']">

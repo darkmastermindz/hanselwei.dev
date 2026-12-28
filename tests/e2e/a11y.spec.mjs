@@ -52,7 +52,9 @@ for (const path of PAGES) {
 
 test('the About card has none on any tab, in plain English (where it starts), in JSON, or on XP', async ({ page }) => {
   await open(page, '/')
-  await expect(page.locator('.about-card [data-content].prose-line'), 'the card opens in plain English').toBeVisible()
+  await expect(page.locator('#about-tab-fact'), 'the card opens on Fact (config.toml [about_card] tab)').toHaveAttribute('aria-selected', 'true')
+  await page.locator('#about-tab-hobbies').click()
+  await expect(page.locator('.about-card [data-content].prose-line'), 'the card is in plain English').toBeVisible()
   for (const tab of await page.locator('[role="tab"]').all()) {
     await tab.click()
     await settled(page)
