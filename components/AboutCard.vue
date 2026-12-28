@@ -165,7 +165,7 @@ import { safeUrl } from '~/utils/safeUrl.js'
 import { languageName, translateTarget, translateUrl } from '~/utils/translate.js'
 import { swipeIntent, swipeYears, WHEEL_STEP_PX, wheelDx, wheelDy } from '~/utils/swipe.js'
 import { isActionTarget } from '~/utils/actionTarget.js'
-import { opensXp } from '~/utils/aboutCard.js'
+import { opensXp, tabOrder } from '~/utils/aboutCard.js'
 import { achievements, education, experience } from '~/data/xp.mjs'
 
 // One card under the contact button: the token's latest fact, or the "I am a"
@@ -176,18 +176,14 @@ const props = defineProps({
   revealCount: { type: Number, default: 0 }
 })
 
-// Hobbies / Fact / Skills / XP, all there from the start. Before the token has revealed a fact,
-// the Fact view asks for a spin
-const tabs = [
-  { id: 'hobbies', label: '🧗 Hobbies' },
-  { id: 'fact', label: '✨ Fact' },
-  { id: 'skills', label: '🧑‍💻 Skills' },
-  { id: 'edu', label: '💚 XP' }
-]
+// Hobbies / Fact / Skills / XP, all there from the start, with config.toml [about_card] tab first
+// (utils/aboutCard.js). Before the token has revealed a fact, the Fact view asks for a spin
+const TAB_LABELS = { hobbies: '🧗 Hobbies', fact: '✨ Fact', skills: '🧑‍💻 Skills', edu: '💚 XP' }
+const tabs = tabOrder(useRuntimeConfig().public.aboutTab).map(id => ({ id, label: TAB_LABELS[id] }))
 
-// The card opens on Hobbies (prerendered that way too), or on XP when linked as /#xp (the Bio
-// page links there)
-const view = ref('hobbies')
+// The card opens on the first tab (prerendered that way too), or on XP when linked as /#xp (the
+// Bio page links there)
+const view = ref(tabs[0].id)
 const route = useRoute()
 onMounted(() => {
   if (opensXp(route.hash)) {
