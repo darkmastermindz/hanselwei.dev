@@ -12,8 +12,11 @@ export const translateTarget = languages => {
   if (typeof first !== 'string' || first.length > 35 || !TAG.test(first)) return null
   const [base, ...rest] = first.toLowerCase().split('-')
   if (base === 'en') return null
-  // Chinese is the one language Google splits by script
+  // Chinese is split by script, Portuguese by country (Brazil is Google's default)
   if (base === 'zh') return rest.some(part => TRADITIONAL.has(part)) ? 'zh-TW' : 'zh-CN'
+  if (base === 'pt') return rest.includes('pt') ? 'pt-PT' : 'pt'
+  // Browsers report Norwegian as Bokmål (nb) or Nynorsk (nn); Google Translate only knows "no"
+  if (base === 'nb' || base === 'nn') return 'no'
   return base
 }
 

@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { parse } from 'smol-toml'
-import { aboutCardConfig, openingView, TAB_ORDER } from '../../utils/aboutCard.js'
+import { aboutCardConfig, openingView, TAB_ORDER, visibleTabs } from '../../utils/aboutCard.js'
 import { BAD_ABOUT_FIRST, BAD_ABOUT_TAB } from './payloads.mjs'
 
 test('"text" and "json" are the only values, and leaving it out means "text"', () => {
@@ -41,11 +41,20 @@ test('any other tab fails the build and falls back to hobbies', () => {
 
 test('the tabs always read Fact, Hobbies, Skills, XP; tab only picks where the card opens', () => {
   assert.deepEqual(TAB_ORDER, ['fact', 'hobbies', 'skills', 'edu'])
-  assert.equal(openingView('fact'), 'fact')
+  assert.equal(openingView('fact', true), 'fact')
   assert.equal(openingView('hobbies'), 'hobbies')
   assert.equal(openingView('skills'), 'skills')
   assert.equal(openingView('xp'), 'edu')
   for (const tab of BAD_ABOUT_TAB) assert.equal(openingView(tab), 'hobbies', JSON.stringify(tab))
+})
+
+test('the Fact tab stays hidden until the coin has revealed a fact', () => {
+  assert.deepEqual(visibleTabs(false), ['hobbies', 'skills', 'edu'])
+  assert.deepEqual(visibleTabs(true), ['fact', 'hobbies', 'skills', 'edu'])
+  // tab = "fact" with no fact yet opens on Hobbies, the next tab along
+  assert.equal(openingView('fact'), 'hobbies')
+  assert.equal(openingView('fact', false), 'hobbies')
+  for (const tab of BAD_ABOUT_TAB) assert.equal(openingView(tab, true), 'hobbies', JSON.stringify(tab))
 })
 
 test('the site config passes', () => {

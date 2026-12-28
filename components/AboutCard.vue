@@ -22,8 +22,9 @@
     <p v-else class="about-card__hint" aria-hidden="true">
       <span class="hint__touch">tap</span><span class="hint__mouse">click</span> to switch · <span class="hint__touch">tap and hold</span><span class="hint__mouse">alt-click or hold</span> for {{ readable ? 'JSON' : 'plain English' }}
     </p>
-    <!-- In plain English, a link to read it in the visitor's own language (detected from the browser) -->
-    <p v-if="readable && translateTo" class="about-card__hint about-card__translate">
+    <!-- In plain English (and on a fact, which is always plain English), a link to read it in the visitor's
+         own language (detected from the browser) -->
+    <p v-if="(readable || view === 'fact') && translateTo" class="about-card__hint about-card__translate">
       <a
         :href="translateHref"
         target="_blank"
@@ -80,10 +81,6 @@
             >{{ fact.sourceLabel || 'Read the study' }} ↗</a>
           </p>
         </figure>
-        <!-- No fact yet: the Fact tab points at the coin -->
-        <p v-else-if="view === 'fact'" key="fact-empty" data-content class="fact fact--empty">
-          🪙 <span class="hint__touch">Tap</span><span class="hint__mouse">Click</span> the coin to discover a fun fact about one of my hobbies.
-        </p>
         <p v-else-if="view === 'skills'" data-content :key="`skills-${readable}`" :class="['json--skills json-bounce', readable ? 'prose-line' : 'json']">
           <template v-if="readable">I'm a {{ sentence(skills) }}. ✨</template>
           <template v-else>{ "I am a" : [ {{ quoted([...skills, '✨']) }} ] }</template>
@@ -165,7 +162,7 @@ import { safeUrl } from '~/utils/safeUrl.js'
 import { languageName, translateTarget, translateUrl } from '~/utils/translate.js'
 import { swipeIntent, swipeYears, WHEEL_STEP_PX, wheelDx, wheelDy } from '~/utils/swipe.js'
 import { isActionTarget } from '~/utils/actionTarget.js'
-import { opensXp, openingView, TAB_ORDER } from '~/utils/aboutCard.js'
+import { opensXp, openingView, visibleTabs } from '~/utils/aboutCard.js'
 import { achievements, education, experience } from '~/data/xp.mjs'
 
 // One card under the contact button: the token's latest fact, or the "I am a"
@@ -176,14 +173,14 @@ const props = defineProps({
   revealCount: { type: Number, default: 0 }
 })
 
-// Fact / Hobbies / Skills / XP, always in that order and all there from the start. Before the token
-// has revealed a fact, the Fact view asks for a spin
+// Fact / Hobbies / Skills / XP, always in that order. The Fact tab stays hidden until the token
+// has revealed a fact (a tap on the coin)
 const TAB_LABELS = { fact: '✨ Fact', hobbies: '🧗 Hobbies', skills: '🧑‍💻 Skills', edu: '💚 XP' }
-const tabs = TAB_ORDER.map(id => ({ id, label: TAB_LABELS[id] }))
+const tabs = computed(() => visibleTabs(Boolean(props.fact)).map(id => ({ id, label: TAB_LABELS[id] })))
 
 // The card opens on config.toml [about_card] tab (utils/aboutCard.js; prerendered that way too),
-// or on XP when linked as /#xp (the Bio page links there)
-const view = ref(openingView(useRuntimeConfig().public.aboutTab))
+// or on XP when linked as /#xp (the Bio page links there). With no fact yet, "fact" opens on Hobbies
+const view = ref(openingView(useRuntimeConfig().public.aboutTab, Boolean(props.fact)))
 const route = useRoute()
 onMounted(() => {
   if (opensXp(route.hash)) {
@@ -577,7 +574,7 @@ onBeforeUnmount(() => {
 
 // Tapping the card cycles through whatever views are available
 const next = (step = 1) => {
-  const ids = tabs.map(tab => tab.id)
+  const ids = tabs.value.map(tab => tab.id)
   view.value = ids[(ids.indexOf(view.value) + step + ids.length) % ids.length]
 }
 
@@ -622,6 +619,10 @@ const onTap = event => {
 
 // A new spin brings the fact to the front
 watch(() => props.revealCount, () => (view.value = 'fact'))
+// If the fact goes away (the visitor's spins are reset), the hidden Fact tab can't stay selected
+watch(() => props.fact, fact => {
+  if (!fact && view.value === 'fact') view.value = 'hobbies'
+})
 </script>
 
 <style scoped>
