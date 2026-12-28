@@ -5,7 +5,7 @@ Apple's glass as Tailwind CSS classes: **Liquid Glass** for navigation and contr
 [Materials guidelines](https://developer.apple.com/design/human-interface-guidelines/materials)
 and SwiftUI's [`Material`](https://developer.apple.com/documentation/swiftui/material) and
 [`glassEffect(_:in:)`](https://developer.apple.com/documentation/swiftui/view/glasseffect(_:in:)).
-No dependencies; Tailwind CSS 3 as a peer.
+No dependencies; Tailwind CSS 3 or 4 as a peer.
 
 ## Install
 
@@ -14,6 +14,13 @@ No dependencies; Tailwind CSS 3 as a peer.
 module.exports = {
   plugins: [require('tailwind-ios-glass')()]
 }
+```
+
+With Tailwind CSS 4, load that config from your stylesheet (options need JavaScript values):
+
+```css
+@import 'tailwindcss';
+@config './tailwind.config.js';
 ```
 
 Optional refraction (Chromium browsers), once in the browser:
@@ -109,4 +116,4 @@ UIKit's blur is commonly reported to use.
 
 ## Tests
 
-`npm test` (Node's built-in test runner; needs `tailwindcss` and `postcss` installed).
+`npm test` (Node's built-in test runner; needs `tailwindcss` 4 and `@tailwindcss/node` installed).

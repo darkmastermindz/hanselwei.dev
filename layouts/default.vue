@@ -16,17 +16,21 @@
 
 
 <style>
-html {
-  font-family: "Source Sans Pro", -apple-system, BlinkMacSystemFont, "Segoe UI",
-    Roboto, "Helvetica Neue", Arial, sans-serif;
-  font-size: 16px;
-  word-spacing: 1px;
-  -ms-text-size-adjust: 100%;
-  -webkit-text-size-adjust: 100%;
-  -moz-osx-font-smoothing: grayscale;
-  -webkit-font-smoothing: antialiased;
-  box-sizing: border-box;
-  background-color: #2c2f33;
+/* In Tailwind's base layer (assets/css/tailwind.css), so daisyUI's theme on :root (its background
+   and text colour) wins over it, as it did by specificity before Tailwind 4 */
+@layer base {
+  html {
+    font-family: "Source Sans Pro", -apple-system, BlinkMacSystemFont, "Segoe UI",
+      Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 16px;
+    word-spacing: 1px;
+    -ms-text-size-adjust: 100%;
+    -webkit-text-size-adjust: 100%;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-font-smoothing: antialiased;
+    box-sizing: border-box;
+    background-color: #2c2f33;
+  }
 }
 
 /* On the home page, the in-app pull-down (components/PullToRefresh.vue) handles pulling at the
@@ -358,20 +362,26 @@ html[data-input='gamepad'] :focus {
   overflow-wrap: anywhere;
 }
 
-h1,
-h2,
-h3 {
-  font-family: "Nova Mono", -apple-system, BlinkMacSystemFont, "Segoe UI",
-    Roboto, "Helvetica Neue", Arial, sans-serif;
-  font-weight: normal;
-  color: #eee;
+/* Base layer: Typography's .prose headings and components' own styles win over it */
+@layer base {
+  h1,
+  h2,
+  h3 {
+    font-family: "Nova Mono", -apple-system, BlinkMacSystemFont, "Segoe UI",
+      Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-weight: normal;
+    color: #eee;
+  }
 }
 
-*,
-*:before,
-*:after {
-  box-sizing: border-box;
-  margin: 0;
+/* Base layer: Typography's .prose spacing and daisyUI's components win over it */
+@layer base {
+  *,
+  *:before,
+  *:after {
+    box-sizing: border-box;
+    margin: 0;
+  }
 }
 
 .button--green {

@@ -1,0 +1,67 @@
+/* Tailwind CSS 4 with daisyUI 5 and the Typography plugin. tailwind.config.js (loaded with @config)
+   keeps the tailwind-ios-glass options, which need JavaScript values. */
+/* Tailwind 4 and daisyUI 5 keep their styles in cascade layers, and any unlayered style beats every
+   layered one. Tachyons (with normalize.css) goes in a layer of its own, after Tailwind's base and
+   before daisyUI's components (which daisyUI puts in Tailwind's utilities layer), so it keeps
+   losing to them as it did by specificity under Tailwind 3: normalize's
+   `button, input, select { font-size: 100% }` would otherwise override `.input-sm` or `.btn-sm`.
+   Tachyons' colour classes (`white`, `blue` on the nav's `btn`s) are loaded again after all of
+   them, so they keep winning over `.btn`'s colour as they did when tachyons came later. */
+@layer theme, base, tachyons, components, utilities, tachyons-colors;
+
+@import 'tachyons/css/tachyons.css' layer(tachyons);
+@import 'tachyons/src/_colors.css' layer(tachyons-colors);
+@import 'tachyons/src/_skins.css' layer(tachyons-colors);
+@import 'tailwindcss';
+
+@config '../../tailwind.config.js';
+
+@plugin '@tailwindcss/typography';
+/* daisyUI 5's new list and status components would style the site's own .list (credits) and
+   .status (gear item) classes */
+@plugin 'daisyui' {
+  themes: dark --default, night;
+  exclude: list, status;
+}
+
+/* Tailwind 3's default border colour (gray-200); Tailwind 4 uses currentColor. As in Tailwind's
+   upgrade guide, so borders without a colour of their own look as they did. */
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentColor);
+  }
+}
+
+/* daisyUI 5's dark theme with daisyUI 3's colours and corners, which the site was designed with:
+   daisyUI 5 made text near-white (#a6adbb here, 6:1 on the page background) and corners smaller.
+   State text colours and control sizes are daisyUI 5's own. */
+@plugin 'daisyui/theme' {
+  name: 'dark';
+  default: true;
+  prefersdark: false;
+  color-scheme: dark;
+  --color-base-100: #1d232a;
+  --color-base-200: #191e24;
+  --color-base-300: #15191e;
+  --color-base-content: #a6adbb;
+  --color-primary: #661ae6;
+  --color-primary-content: #ffffff;
+  --color-secondary: #d926aa;
+  --color-secondary-content: #ffffff;
+  --color-accent: #1fb2a5;
+  --color-accent-content: #ffffff;
+  --color-neutral: #2a323c;
+  --color-neutral-content: #a6adbb;
+  --color-info: hsl(198 93% 60%);
+  --color-success: hsl(158 64% 52%);
+  --color-warning: hsl(43 96% 56%);
+  --color-error: hsl(0 91% 71%);
+  --radius-selector: 1.9rem;
+  --radius-field: 0.5rem;
+  --radius-box: 1rem;
+  --depth: 0;
+}
