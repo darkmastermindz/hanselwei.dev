@@ -176,24 +176,24 @@ const props = defineProps({
   revealCount: { type: Number, default: 0 }
 })
 
-// Fact / Skills / Hobbies / XP, all there from the start. Before the token has revealed a fact,
+// Hobbies / Fact / Skills / XP, all there from the start. Before the token has revealed a fact,
 // the Fact view asks for a spin
 const tabs = [
+  { id: 'hobbies', label: '🧗 Hobbies' },
   { id: 'fact', label: '✨ Fact' },
   { id: 'skills', label: '🧑‍💻 Skills' },
-  { id: 'hobbies', label: '🧗 Hobbies' },
   { id: 'edu', label: '💚 XP' }
 ]
 
-// Prerender shows Skills; each visit then opens on Skills or Hobbies at random, or on XP
-// when linked as /#xp (the Bio page links there)
-const view = ref('skills')
+// The card opens on Hobbies (prerendered that way too), or on XP when linked as /#xp (the Bio
+// page links there)
+const view = ref('hobbies')
 const route = useRoute()
 onMounted(() => {
   if (opensXp(route.hash)) {
     view.value = 'edu'
     cardEl.value?.scrollIntoView({ block: 'start' })
-  } else if (Math.random() < 0.5) view.value = 'hobbies'
+  }
 })
 
 const skills = [
