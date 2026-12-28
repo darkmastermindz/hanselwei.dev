@@ -80,6 +80,10 @@
             >{{ fact.sourceLabel || 'Read the study' }} ↗</a>
           </p>
         </figure>
+        <!-- No fact yet: the Fact tab points at the coin -->
+        <p v-else-if="view === 'fact'" key="fact-empty" class="fact fact--empty">
+          🪙 <span class="hint__touch">Tap</span><span class="hint__mouse">Click</span> the coin to discover a fun fact about one of my hobbies.
+        </p>
         <p v-else-if="view === 'skills'" data-content :key="`skills-${readable}`" :class="['json--skills json-bounce', readable ? 'prose-line' : 'json']">
           <template v-if="readable">I'm a {{ sentence(skills) }}. ✨</template>
           <template v-else>{ "I am a" : [ {{ quoted([...skills, '✨']) }} ] }</template>
@@ -172,13 +176,14 @@ const props = defineProps({
   revealCount: { type: Number, default: 0 }
 })
 
-// Skills / Hobbies / Edu, plus Fact once the token has revealed one
-const tabs = computed(() => [
-  ...(props.fact ? [{ id: 'fact', label: '✨ Fact' }] : []),
+// Fact / Skills / Hobbies / XP, all there from the start. Before the token has revealed a fact,
+// the Fact view asks for a spin
+const tabs = [
+  { id: 'fact', label: '✨ Fact' },
   { id: 'skills', label: '🧑‍💻 Skills' },
   { id: 'hobbies', label: '🧗 Hobbies' },
   { id: 'edu', label: '💚 XP' }
-])
+]
 
 // Prerender shows Skills; each visit then opens on Skills or Hobbies at random, or on XP
 // when linked as /#xp (the Bio page links there)
@@ -576,7 +581,7 @@ onBeforeUnmount(() => {
 
 // Tapping the card cycles through whatever views are available
 const next = (step = 1) => {
-  const ids = tabs.value.map(tab => tab.id)
+  const ids = tabs.map(tab => tab.id)
   view.value = ids[(ids.indexOf(view.value) + step + ids.length) % ids.length]
 }
 
