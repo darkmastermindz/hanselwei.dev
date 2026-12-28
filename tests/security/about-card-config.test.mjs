@@ -1,11 +1,11 @@
 // config.toml [about_card] first picks whether the home page's About card opens in plain English
-// or JSON, and tab picks the tab listed first and opened on load (utils/aboutCard.js). Only the
+// or JSON, and tab picks the tab it opens on (utils/aboutCard.js). Only the
 // known values pass; anything else fails the build.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { parse } from 'smol-toml'
-import { aboutCardConfig, tabOrder } from '../../utils/aboutCard.js'
+import { aboutCardConfig, openingView, TAB_ORDER } from '../../utils/aboutCard.js'
 import { BAD_ABOUT_FIRST, BAD_ABOUT_TAB } from './payloads.mjs'
 
 test('"text" and "json" are the only values, and leaving it out means "text"', () => {
@@ -23,8 +23,8 @@ test('anything else fails the build and falls back to plain English', () => {
   }
 })
 
-test('tab: hobbies, fact, skills or xp, and leaving it out means hobbies', () => {
-  for (const tab of ['hobbies', 'fact', 'skills', 'xp']) {
+test('tab: fact, hobbies, skills or xp, and leaving it out means hobbies', () => {
+  for (const tab of ['fact', 'hobbies', 'skills', 'xp']) {
     assert.deepEqual(aboutCardConfig({ about_card: { tab } }), { config: { first: 'text', tab }, problems: [] })
   }
 })
@@ -39,11 +39,13 @@ test('any other tab fails the build and falls back to hobbies', () => {
   }
 })
 
-test('the tab order puts the configured tab first, then the rest in order', () => {
-  assert.deepEqual(tabOrder('hobbies'), ['hobbies', 'fact', 'skills', 'edu'])
-  assert.deepEqual(tabOrder('skills'), ['skills', 'hobbies', 'fact', 'edu'])
-  assert.deepEqual(tabOrder('xp'), ['edu', 'hobbies', 'fact', 'skills'])
-  for (const tab of BAD_ABOUT_TAB) assert.deepEqual(tabOrder(tab), ['hobbies', 'fact', 'skills', 'edu'], JSON.stringify(tab))
+test('the tabs always read Fact, Hobbies, Skills, XP; tab only picks where the card opens', () => {
+  assert.deepEqual(TAB_ORDER, ['fact', 'hobbies', 'skills', 'edu'])
+  assert.equal(openingView('fact'), 'fact')
+  assert.equal(openingView('hobbies'), 'hobbies')
+  assert.equal(openingView('skills'), 'skills')
+  assert.equal(openingView('xp'), 'edu')
+  for (const tab of BAD_ABOUT_TAB) assert.equal(openingView(tab), 'hobbies', JSON.stringify(tab))
 })
 
 test('the site config passes', () => {

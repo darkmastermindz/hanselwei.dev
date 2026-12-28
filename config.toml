@@ -25,8 +25,8 @@ hackathon = ["HackNC2019"]
 # The About card on the home page shows each tab as plain English or as JSON; pressing and holding
 # the card flips between them. `first` is the side it opens on and comes back to: "text" or "json".
 first = "text"
-# `tab` is the tab listed first and opened on load: "hobbies", "fact", "skills" or "xp". The others
-# follow in that order. Linked as /#xp (the Bio page does), the card opens on XP whatever this says.
+# `tab` is the tab the card opens on: "fact", "hobbies", "skills" or "xp". The tabs always read
+# Fact, Hobbies, Skills, XP. Linked as /#xp (the Bio page does), the card opens on XP whatever this says.
 tab = "hobbies"
 
 [background]
