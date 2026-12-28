@@ -22,8 +22,9 @@
     <p v-else class="about-card__hint" aria-hidden="true">
       <span class="hint__touch">tap</span><span class="hint__mouse">click</span> to switch · <span class="hint__touch">tap and hold</span><span class="hint__mouse">alt-click or hold</span> for {{ readable ? 'JSON' : 'plain English' }}
     </p>
-    <!-- In plain English, a link to read it in the visitor's own language (detected from the browser) -->
-    <p v-if="readable && translateTo" class="about-card__hint about-card__translate">
+    <!-- In plain English (and on a fact, which is always plain English), a link to read it in the visitor's
+         own language (detected from the browser) -->
+    <p v-if="(readable || view === 'fact') && translateTo" class="about-card__hint about-card__translate">
       <a
         :href="translateHref"
         target="_blank"
@@ -56,7 +57,7 @@
     >
       <!-- type="transition": the bounce/pulse animations are infinite, so never wait on them -->
       <Transition :name="transitionName" mode="out-in" type="transition" @after-enter="transitionName = 'swap'">
-        <figure v-if="view === 'fact' && fact" :key="fact.id" class="fact">
+        <figure v-if="view === 'fact' && fact" :key="fact.id" data-content class="fact">
           <figcaption class="fact__label">
             <span class="fact__emoji">{{ fact.emoji }}</span>
             {{ fact.label }} · {{ fact.type === 'quote' ? 'Motivation' : 'Fun fact' }}
@@ -161,7 +162,7 @@ import { safeUrl } from '~/utils/safeUrl.js'
 import { languageName, translateTarget, translateUrl } from '~/utils/translate.js'
 import { swipeIntent, swipeYears, WHEEL_STEP_PX, wheelDx, wheelDy } from '~/utils/swipe.js'
 import { isActionTarget } from '~/utils/actionTarget.js'
-import { opensXp } from '~/utils/aboutCard.js'
+import { opensXp, openingView, visibleTabs } from '~/utils/aboutCard.js'
 import { achievements, education, experience } from '~/data/xp.mjs'
 
 // One card under the contact button: the token's latest fact, or the "I am a"
@@ -172,23 +173,20 @@ const props = defineProps({
   revealCount: { type: Number, default: 0 }
 })
 
-// Skills / Hobbies / Edu, plus Fact once the token has revealed one
-const tabs = computed(() => [
-  ...(props.fact ? [{ id: 'fact', label: '✨ Fact' }] : []),
-  { id: 'skills', label: '🧑‍💻 Skills' },
-  { id: 'hobbies', label: '🧗 Hobbies' },
-  { id: 'edu', label: '💚 XP' }
-])
+// Fact / Hobbies / Skills / XP, always in that order. The Fact tab stays hidden until the token
+// has revealed a fact (a tap on the coin)
+const TAB_LABELS = { fact: '✨ Fact', hobbies: '🧗 Hobbies', skills: '🧑‍💻 Skills', edu: '💚 XP' }
+const tabs = computed(() => visibleTabs(Boolean(props.fact)).map(id => ({ id, label: TAB_LABELS[id] })))
 
-// Prerender shows Skills; each visit then opens on Skills or Hobbies at random, or on XP
-// when linked as /#xp (the Bio page links there)
-const view = ref('skills')
+// The card opens on config.toml [about_card] tab (utils/aboutCard.js; prerendered that way too),
+// or on XP when linked as /#xp (the Bio page links there). With no fact yet, "fact" opens on Hobbies
+const view = ref(openingView(useRuntimeConfig().public.aboutTab, Boolean(props.fact)))
 const route = useRoute()
 onMounted(() => {
   if (opensXp(route.hash)) {
     view.value = 'edu'
     cardEl.value?.scrollIntoView({ block: 'start' })
-  } else if (Math.random() < 0.5) view.value = 'hobbies'
+  }
 })
 
 const skills = [
@@ -621,6 +619,10 @@ const onTap = event => {
 
 // A new spin brings the fact to the front
 watch(() => props.revealCount, () => (view.value = 'fact'))
+// If the fact goes away (the visitor's spins are reset), the hidden Fact tab can't stay selected
+watch(() => props.fact, fact => {
+  if (!fact && view.value === 'fact') view.value = 'hobbies'
+})
 </script>
 
 <style scoped>

@@ -88,8 +88,9 @@ export default defineNuxtConfig({
       // (components/SiteFooter.vue, utils/buildCommit.mjs)
       // Surprise me's in-page Google results (config.toml [lucky], components/LetMeSearch.vue)
       searchEngineId: lucky.config.searchEngineId,
-      // The About card's first side (config.toml [about_card], components/AboutCard.vue)
+      // The About card's first side and first tab (config.toml [about_card], components/AboutCard.vue)
       aboutFirst: aboutCard.config.first,
+      aboutTab: aboutCard.config.tab,
       commit: buildCommit(process.env, () => execSync('git rev-parse HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString()) || ''
     }
   },

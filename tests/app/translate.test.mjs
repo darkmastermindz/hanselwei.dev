@@ -27,6 +27,16 @@ test('Chinese goes to Simplified or Traditional by region or script', () => {
   assert.equal(translateTarget(['zh-Hant']), 'zh-TW')
 })
 
+test('Portuguese from Portugal and Norwegian get the codes Google Translate uses', () => {
+  assert.equal(translateTarget(['pt-PT']), 'pt-PT')
+  assert.equal(translateTarget(['pt-BR']), 'pt')
+  assert.equal(translateTarget(['pt']), 'pt')
+  assert.equal(translateTarget(['nb-NO']), 'no')
+  assert.equal(translateTarget(['nb']), 'no')
+  assert.equal(translateTarget(['nn-NO']), 'no')
+  assert.equal(translateTarget(['no']), 'no')
+})
+
 test('the language is named in its own language', () => {
   assert.equal(languageName('es'), 'español')
   assert.equal(languageName('fr'), 'français')

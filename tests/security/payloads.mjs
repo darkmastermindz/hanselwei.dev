@@ -299,6 +299,8 @@ export const BAD_SEARCH_ENGINE_IDS = [
 
 // config.toml [about_card] first: only "text" or "json" (utils/aboutCard.js aboutCardConfig)
 export const BAD_ABOUT_FIRST = ['JSON', 'Text', ' json', 'yaml', '', '__proto__', 'constructor', 'toString', '<script>alert(1)</script>', 1, 0, true, false, ['json'], { json: true }]
+// config.toml [about_card] tab: only hobbies, fact, skills or xp (utils/aboutCard.js)
+export const BAD_ABOUT_TAB = ['Hobbies', 'XP', ' xp', 'edu', 'contact', '', '__proto__', 'constructor', 'hasOwnProperty', '<img src=x onerror=alert(1)>', 1, 0, true, null, ['xp'], { xp: true }]
 
 // POST /api/tickets bodies (netlify/functions/tickets.mjs, utils/tickets.mjs): none of these is a ticket
 export const TICKET_BODIES = [
